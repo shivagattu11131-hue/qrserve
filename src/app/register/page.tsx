@@ -16,6 +16,7 @@ export default function RegisterPage() {
     upiName: "",
     ownerPin: "",
   });
+  const [tableCount, setTableCount] = useState("10");
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   const [error, setError] = useState("");
 
@@ -29,10 +30,11 @@ export default function RegisterPage() {
       const res = await fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong");
+      const n = Math.max(1, Math.min(200, Number(tableCount) || 10));
       localStorage.setItem("qrserve_restaurant_id", data.restaurant.id);
       localStorage.setItem("qrserve_restaurant_slug", data.restaurant.slug);
       localStorage.setItem("qrserve_pin", form.ownerPin || "1234");
-      router.push(`/dashboard?new=1`);
+      router.push(`/dashboard?new=1&tables=${n}`);
     } catch (err: unknown) {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -58,12 +60,12 @@ export default function RegisterPage() {
           <div className="md:col-span-5">
             <p className="text-[0.8rem] font-semibold tracking-[0.12em] uppercase text-brand mb-4">Get started</p>
             <h1 className="font-display text-[2.4rem] md:text-[3rem] leading-[1.1] tracking-tight text-ink mb-4">Set up your restaurant in minutes.</h1>
-            <p className="text-ink-muted leading-[1.8] mb-8">Create your digital menu, add your UPI ID, and get one permanent QR code your customers can scan for everything.</p>
+            <p className="text-ink-muted leading-[1.8] mb-8">Create your digital menu, add your UPI ID, and get QR codes for each of your tables so customers can order, review, pay, and call a waiter.</p>
             <div className="space-y-4">
               {[
                 ["Your menu, your way", "Add categories, items, prices and photos. Update anytime."],
                 ["Direct UPI payments", "Customers pay your UPI ID directly. No gateway, no commission."],
-                ["One QR, forever", "The code stays the same even when you change your menu."],
+                ["QRs for every table", "One QR per table so waiter calls show the exact table number. Links never change when your menu changes."],
               ].map(([t, d]) => (
                 <div key={t} className="flex gap-3">
                   <span className="mt-1 w-5 h-5 rounded-full bg-brand-pale text-brand flex items-center justify-center shrink-0">
@@ -77,7 +79,7 @@ export default function RegisterPage() {
               ))}
             </div>
             <div className="mt-10 p-5 bg-[#f3ede3] rounded-xl border border-[#e8dfd0]">
-              <p className="text-[0.85rem] text-ink-muted leading-relaxed"><span className="font-medium text-ink">Pilot offer:</span> ₹999 setup + ₹499/month. We&apos;ll help you get your first QR stand live.</p>
+              <p className="text-[0.85rem] text-ink-muted leading-relaxed"><span className="font-medium text-ink">Simple pricing:</span> ₹1,999 one-time setup + ₹699/month. Includes QR stands for your tables.</p>
             </div>
           </div>
 
@@ -126,10 +128,17 @@ export default function RegisterPage() {
               </div>
 
               <div className="my-6 border-t border-line" />
-              <div className="field max-w-[240px]">
-                <label className="label" htmlFor="pin">Dashboard PIN (4 digits) *</label>
-                <input id="pin" className="input" required inputMode="numeric" pattern="\d{4}" maxLength={4} placeholder="e.g. 1234" value={form.ownerPin} onChange={(e) => onChange("ownerPin", e.target.value.replace(/\D/g, "").slice(0, 4))} />
-                <p className="text-[0.74rem] text-ink-muted mt-1.5">You&apos;ll use this to open your dashboard.</p>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="field">
+                  <label className="label" htmlFor="pin">Dashboard PIN (4 digits) *</label>
+                  <input id="pin" className="input" required inputMode="numeric" pattern="\d{4}" maxLength={4} placeholder="e.g. 1234" value={form.ownerPin} onChange={(e) => onChange("ownerPin", e.target.value.replace(/\D/g, "").slice(0, 4))} />
+                  <p className="text-[0.74rem] text-ink-muted mt-1.5">You&apos;ll use this to open your dashboard.</p>
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="tableCount">Number of tables</label>
+                  <input id="tableCount" className="input" type="number" min={1} max={200} value={tableCount} onChange={(e) => setTableCount(e.target.value)} />
+                  <p className="text-[0.74rem] text-ink-muted mt-1.5">We&apos;ll prepare a separate QR code for each table.</p>
+                </div>
               </div>
 
               {error && <p className="text-[0.88rem] text-[#b83d2e] mb-4 bg-[#fbeae8] border border-[#f2d4d1] rounded-lg px-4 py-3">{error}</p>}

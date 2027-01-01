@@ -217,7 +217,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
         {view === "pay" && (
           <div className="animate-fade-in max-w-[520px]">
             <h2 className="font-display text-[2rem] text-ink tracking-tight mb-1">Pay {r.name}</h2>
-            <p className="text-[0.9rem] text-[#d5e8df] mb-7 leading-relaxed">Pay directly to the restaurant&apos;s UPI account. No extra charges.</p>
+            <p className="text-[0.9rem] text-ink-muted mb-7 leading-relaxed">Pay directly to the restaurant&apos;s UPI account. No extra charges.</p>
 
             {!r.upiId ? (
               <div className="bg-white border border-line rounded-2xl p-6 text-center text-ink-muted">
@@ -259,7 +259,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
         {view === "call" && (
           <div className="animate-fade-in max-w-[520px]">
             <h2 className="font-display text-[2rem] text-ink tracking-tight mb-1">Call a waiter</h2>
-            <p className="text-[0.9rem] text-[#d5e8df] mb-7 leading-relaxed">We&apos;ll notify the staff right away.</p>
+            <p className="text-[0.9rem] text-ink-muted mb-7 leading-relaxed">We&apos;ll notify the staff right away.</p>
 
             <div className="bg-white border border-line rounded-2xl p-6">
               {callStatus === "sent" ? (
@@ -274,8 +274,9 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
               ) : (
                 <>
                   <div className="field">
-                    <label className="label" htmlFor="table">Table number (optional)</label>
-                    <input id="table" className="input" placeholder="e.g. 4" value={tableInput} onChange={(e) => setTableInput(e.target.value)} />
+                    <label className="label" htmlFor="table">Table number{!table && " (optional)"}</label>
+                    <input id="table" className={`input ${table ? "bg-[#f5faf8] text-ink-muted" : ""}`} placeholder="e.g. 4" value={tableInput} readOnly={!!table} onChange={(e) => setTableInput(e.target.value)} />
+                    {table && <p className="text-[0.74rem] text-ink-muted mt-1.5">Set automatically from your table&apos;s QR code.</p>}
                   </div>
                   <div className="field">
                     <label className="label" htmlFor="note">What do you need? (optional)</label>

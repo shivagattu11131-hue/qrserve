@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [newlyCreated, setNewlyCreated] = useState(false);
+  const [initialTableCount, setInitialTableCount] = useState<number>(10);
 
   const selectedSummary = restaurants.find((r) => r.id === selectedId) || null;
 
@@ -60,6 +61,10 @@ export default function DashboardPage() {
     const init = async () => {
       const params = new URLSearchParams(window.location.search);
       if (params.get("new") === "1") setNewlyCreated(true);
+      const tParam = Number(params.get("tables"));
+      if (Number.isFinite(tParam) && tParam >= 1) {
+        setInitialTableCount(Math.max(1, Math.min(200, Math.round(tParam))));
+      }
       const storedId = localStorage.getItem("qrserve_restaurant_id") || "";
       const storedPin = localStorage.getItem("qrserve_pin") || "";
       const list = await loadRestaurants();
@@ -238,7 +243,7 @@ export default function DashboardPage() {
           <div className="mb-5 bg-brand-pale border border-[#cfe3d8] text-brand rounded-xl px-5 py-4 flex items-start justify-between gap-4">
             <div>
               <p className="font-semibold text-[0.95rem]">Your restaurant is live.</p>
-              <p className="text-[0.84rem] text-[#2f6a58] mt-0.5">Add your menu items below, then print your QR code from the Overview tab.</p>
+              <p className="text-[0.84rem] text-[#2f6a58] mt-0.5">Add your menu items, then download and print a QR code for each table from the Table QR codes section below.</p>
             </div>
             <button onClick={() => setNewlyCreated(false)} className="text-brand/70 hover:text-brand text-sm">Dismiss</button>
           </div>
@@ -261,7 +266,7 @@ export default function DashboardPage() {
         {error && <div className="mb-4 bg-[#fdeeed] border border-[#f5dada] text-[#b83d2e] rounded-lg px-4 py-3 text-[0.88rem]">{error}</div>}
         {notice && <div className="mb-4 bg-brand-pale border border-[#cfe3d8] text-brand rounded-lg px-4 py-3 text-[0.88rem]">{notice}</div>}
 
-        {tab === "overview" && <OverviewTab restaurant={restaurant} publicUrl={publicUrl} qrDataUrl={qrDataUrl} onRefresh={refresh} />}
+        {tab === "overview" && <OverviewTab restaurant={restaurant} publicUrl={publicUrl} qrDataUrl={qrDataUrl} initialTableCount={initialTableCount} onRefresh={refresh} />}
         {tab === "menu" && <MenuTab restaurant={restaurant} pin={pin} onSaved={setRestaurant} setError={setError} setNotice={setNotice} setSaving={setSaving} saving={saving} />}
         {tab === "specials" && <SpecialsTab restaurant={restaurant} onSave={(specials) => savePatch({ specials })} saving={saving} />}
         {tab === "calls" && <CallsTab restaurant={restaurant} pin={pin} onRefresh={refresh} />}
@@ -271,7 +276,7 @@ export default function DashboardPage() {
   );
 }
 
-function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, onRefresh }: { restaurant: Restaurant; publicUrl: string; qrDataUrl: string; onRefresh: () => void }) {
+function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, initialTableCount, onRefresh }: { restaurant: Restaurant; publicUrl: string; qrDataUrl: string; initialTableCount: number; onRefresh: () => void }) {
   const downloadQr = () => {
     if (!qrDataUrl) return;
     const a = document.createElement("a");
@@ -284,6 +289,7 @@ function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, onRefresh }: { resta
   };
 
   return (
+    <div className="space-y-6">
     <div className="grid lg:grid-cols-12 gap-6">
       <div className="lg:col-span-7 space-y-6">
         <div className="grid sm:grid-cols-3 gap-4">
@@ -348,8 +354,8 @@ function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, onRefresh }: { resta
 
       <div className="lg:col-span-5">
         <div className="bg-white border border-line rounded-2xl p-6 sticky top-[92px]">
-          <h2 className="font-display text-[1.4rem] text-ink mb-1">Your QR code</h2>
-          <p className="text-[0.85rem] text-ink-muted mb-5">Print this and place it on your tables. It never changes.</p>
+          <h2 className="font-display text-[1.4rem] text-ink mb-1">Main / counter QR</h2>
+          <p className="text-[0.85rem] text-ink-muted mb-5">A general QR for your counter or window. For individual tables, download table QRs below.</p>
           <div className="bg-[#f6fbf9] border border-line rounded-2xl p-6 flex flex-col items-center">
             <div className="bg-white p-4 rounded-xl border border-[#ece5da] shadow-sm">
               {qrDataUrl ? (
@@ -366,9 +372,91 @@ function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, onRefresh }: { resta
               <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline flex-1 py-2.5 text-[0.88rem]">Open page</a>
             </div>
           </div>
-          <p className="text-[0.75rem] text-ink-muted mt-4 leading-relaxed">Tip: for table-specific waiter calls, add <span className="font-mono text-[0.72rem] bg-[#f3eee7] px-1.5 py-0.5 rounded">?t=4</span> to the URL when printing per-table QRs.</p>
         </div>
       </div>
+    </div>
+    <TableQrs slug={r.slug} name={r.name} baseUrl={publicUrl} initialCount={initialTableCount} />
+    </div>
+  );
+}
+
+function TableQrs({ slug, name, baseUrl, initialCount }: { slug: string; name: string; baseUrl: string; initialCount: number }) {
+  const [count, setCount] = useState<number>(initialCount);
+  const [qrs, setQrs] = useState<Record<number, string>>({});
+  const [copied, setCopied] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!baseUrl) return;
+    let cancelled = false;
+    import("qrcode").then(async (QRCode) => {
+      const next: Record<number, string> = {};
+      for (let i = 1; i <= count; i++) {
+        next[i] = await QRCode.toDataURL(`${baseUrl}?t=${i}`, { width: 420, margin: 2, color: { dark: "#1a2e25", light: "#ffffff" } });
+      }
+      if (!cancelled) setQrs(next);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [baseUrl, count]);
+
+  const downloadOne = (t: number) => {
+    const url = qrs[t];
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}-table-${t}-qr.png`;
+    a.click();
+  };
+
+  const downloadAll = () => {
+    let delay = 0;
+    for (let t = 1; t <= count; t++) {
+      setTimeout(() => downloadOne(t), delay);
+      delay += 350;
+    }
+  };
+
+  const copyTableLink = async (t: number) => {
+    await navigator.clipboard.writeText(`${baseUrl}?t=${t}`);
+    setCopied(t);
+    setTimeout(() => setCopied((c) => (c === t ? null : c)), 1500);
+  };
+
+  return (
+    <div className="bg-white border border-line rounded-2xl p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div>
+          <h2 className="font-display text-[1.5rem] text-ink">Table QR codes</h2>
+          <p className="text-[0.86rem] text-ink-muted mt-1">One QR per table. Each links to <span className="font-mono text-[0.8rem]">/r/{slug}?t=table</span>, so &quot;Call Waiter&quot; automatically knows which table called.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="text-[0.85rem] text-ink-muted flex items-center gap-2">
+            Tables:
+            <input type="number" min={1} max={200} value={count} onChange={(e) => setCount(Math.max(1, Math.min(200, Number(e.target.value) || 1)))} className="input w-[84px] py-2 px-3 text-center" />
+          </label>
+          <button onClick={downloadAll} className="btn btn-primary py-2.5 px-4 text-[0.86rem]">Download all</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {Array.from({ length: count }, (_, idx) => idx + 1).map((t) => (
+          <div key={t} className="border border-line rounded-xl p-4 flex flex-col items-center bg-[#fafcfb]">
+            <div className="bg-white p-2.5 rounded-lg border border-[#ece5da]">
+              {qrs[t] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={qrs[t]} alt={`QR code for Table ${t} at ${name}`} className="w-[150px] h-[150px]" />
+              ) : (
+                <div className="w-[150px] h-[150px] bg-[#f3eee7] rounded animate-pulse" />
+              )}
+            </div>
+            <p className="font-display text-[1.25rem] text-ink mt-3">Table {t}</p>
+            <p className="text-[0.7rem] text-ink-muted font-mono truncate max-w-full mt-0.5">?t={t}</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2 w-full">
+              <button onClick={() => downloadOne(t)} disabled={!qrs[t]} className="btn btn-primary py-2 px-3 text-[0.78rem] flex-1 disabled:opacity-60">Download</button>
+              <button onClick={() => copyTableLink(t)} className="btn btn-outline py-2 px-3 text-[0.78rem] flex-1">{copied === t ? "Copied!" : "Copy link"}</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-[0.78rem] text-ink-muted mt-5 leading-relaxed">Tip: print each QR on its own stand or sticker labeled with the table number, and place it on that table. Menu edits and UPI updates work for all tables automatically.</p>
     </div>
   );
 }
