@@ -69,10 +69,13 @@ body {
   border-radius: 10px;
   font-weight: 600;
   font-size: 0.95rem;
+  line-height: 1.25;
+  text-align: center;
   transition: all 180ms ease;
   cursor: pointer;
   border: 1px solid transparent;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
 }
 .btn-primary {
   background: var(--brand);

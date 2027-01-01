@@ -15,8 +15,8 @@ const body = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "QRServe – One QR for your restaurant's menu, reviews & payments",
-  description: "QRServe gives restaurants one QR code for a digital menu, Google reviews, and direct UPI payments. Simple setup. ₹499/month.",
+  title: "QRServe - QR for your restaurant's menu, reviews & payments",
+  description: "QRServe gives restaurants table-wise QR codes for a digital menu, Google reviews, and direct UPI payments. Simple setup. ₹699/month.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
