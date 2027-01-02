@@ -89,16 +89,17 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
   const [amount, setAmount] = useState("");
 
   const [feedbackItem, setFeedbackItem] = useState("");
-
+  const [feedbackItemQuery, setFeedbackItemQuery] = useState("");
   const [feedbackRating, setFeedbackRating] = useState(5);
-
   const [feedbackMsg, setFeedbackMsg] = useState("");
-
   const [feedbackStatus, setFeedbackStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-
   const [feedbackError, setFeedbackError] = useState("");
-
   const menuItems = useMemo(() => r.categories.flatMap((c) => c.items.map((i) => ({ id: i.id, name: i.name, category: c.name }))), [r.categories]);
+  const filteredMenuItems = useMemo(() => {
+    const q = feedbackItemQuery.trim().toLowerCase();
+    if (!q) return menuItems;
+    return menuItems.filter((m) => m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q) || m.id === feedbackItem);
+  }, [menuItems, feedbackItemQuery, feedbackItem]);
 
 
 
@@ -633,21 +634,17 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
                 <>
 
                   <div className="field">
-
-                    <label className="label" htmlFor="fb-item">Item (optional)</label>
-
-                    <select id="fb-item" className="input" value={feedbackItem} onChange={(e) => setFeedbackItem(e.target.value)}>
-
-                      <option value="">General feedback</option>
-
-                      {menuItems.map((m) => (
-
-                        <option key={m.id} value={m.id}>{m.name} ({m.category})</option>
-
+                    <label className="label" htmlFor="fb-item-search">Item (optional)</label>
+                    <input id="fb-item-search" className="input" placeholder="Search item..." value={feedbackItemQuery} onChange={(e) => setFeedbackItemQuery(e.target.value)} />
+                    <div className="mt-2 border border-line rounded-xl overflow-hidden max-h-52 overflow-y-auto bg-white">
+                      <button type="button" onClick={() => setFeedbackItem(" ".trim())} className={`w-full text-left px-3 py-2.5 text-[0.84rem] border-b border-line last:border-b-0 ${feedbackItem === "" ? "bg-brand-pale text-brand font-medium" : "text-ink hover:bg-paper"}`}>General feedback</button>
+                      {filteredMenuItems.map((m) => (
+                        <button key={m.id} type="button" onClick={() => setFeedbackItem(m.id)} className={`w-full text-left px-3 py-2.5 text-[0.84rem] border-b border-line last:border-b-0 ${feedbackItem === m.id ? "bg-brand-pale text-brand font-medium" : "text-ink hover:bg-paper"}`}>
+                          <span>{m.name}</span> <span className="text-ink-muted">({m.category})</span>
+                        </button>
                       ))}
-
-                    </select>
-
+                      {feedbackItemQuery.trim() && filteredMenuItems.length === 0 && <p className="px-3 py-2.5 text-[0.8rem] text-ink-muted">No matching item.</p>}
+                    </div>
                   </div>
 
                   <div className="field">
