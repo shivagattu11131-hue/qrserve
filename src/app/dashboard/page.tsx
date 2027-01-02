@@ -604,7 +604,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
           <p className="text-[0.86rem] text-ink-muted mt-1">Add categories and items. Changes go live when you hit Save menu.</p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-          <input className="input sm:w-[240px]" placeholder="1234" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
+          <input className="input sm:w-[240px]" placeholder="Category name" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
           <button onClick={addCategory} className="btn btn-outline py-2.5 px-4 shrink-0">Add category</button>
         </div>
       </div>
@@ -635,20 +635,20 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
                 <div className="md:col-span-5 space-y-3">
                   <div>
                     <label className="label">Item name</label>
-                    <input className="input" value={item.name} onChange={(e) => updateItem(cat.id, item.id, { name: e.target.value })} placeholder="1234" />
+                    <input className="input" value={item.name} onChange={(e) => updateItem(cat.id, item.id, { name: e.target.value })} placeholder="Item name" />
                   </div>
                   <div>
                     <label className="label">Description</label>
-                    <input className="input" value={item.description} onChange={(e) => updateItem(cat.id, item.id, { description: e.target.value })} placeholder="1234" />
+                    <input className="input" value={item.description} onChange={(e) => updateItem(cat.id, item.id, { description: e.target.value })} placeholder="Short description (optional)" />
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="label">Price (Γé╣)</label>
+                  <label className="label">Price (₹)</label>
                   <input className="input" type="number" min="0" value={item.price} onChange={(e) => updateItem(cat.id, item.id, { price: Number(e.target.value) })} />
                 </div>
                 <div className="md:col-span-3">
                   <label className="label">Image URL</label>
-                  <input className="input" value={item.image} onChange={(e) => updateItem(cat.id, item.id, { image: e.target.value })} placeholder="1234" />
+                  <input className="input" value={item.image} onChange={(e) => updateItem(cat.id, item.id, { image: e.target.value })} placeholder="https://..." />
                 </div>
                 <div className="md:col-span-2 flex flex-col gap-3">
                   <label className="label">Options</label>
@@ -710,15 +710,15 @@ function SpecialsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
             <div key={s.id} className="grid sm:grid-cols-12 gap-4 items-start border border-line rounded-xl p-4 bg-[#f7faf8]">
               <div className="sm:col-span-4">
                 <label className="label">Name</label>
-                <input className="input" value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} placeholder="1234" />
+                <input className="input" value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} placeholder="Dish name" />
               </div>
               <div className="sm:col-span-2">
-                <label className="label">Price (Γé╣)</label>
+                <label className="label">Price (₹)</label>
                 <input className="input" type="number" min="0" value={s.price} onChange={(e) => update(s.id, { price: Number(e.target.value) })} />
               </div>
               <div className="sm:col-span-5">
                 <label className="label">Description</label>
-                <input className="input" value={s.description} onChange={(e) => update(s.id, { description: e.target.value })} placeholder="1234" />
+                <input className="input" value={s.description} onChange={(e) => update(s.id, { description: e.target.value })} placeholder="Short description" />
               </div>
               <div className="sm:col-span-1 flex sm:justify-end pt-6">
                 <button onClick={() => remove(s.id)} className="text-[0.82rem] text-[#b85a4a] hover:underline">Remove</button>
@@ -776,7 +776,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
                 <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7f6ff] border border-[#ecdcc8]">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-ink">Table {c.table || "ΓÇö"}</p>
+                      <p className="font-semibold text-ink">Table {c.table || "—"}</p>
                       <span className="text-[0.72rem] text-ink-muted">{timeAgo(c.createdAt)}</span>
                     </div>
                     {c.note && <p className="text-[0.86rem] text-ink-muted mt-1">{c.note}</p>}
@@ -796,7 +796,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
                 <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7faf8] border border-[#efe9df]">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-medium text-ink-muted">Table {c.table || "ΓÇö"}</p>
+                      <p className="font-medium text-ink-muted">Table {c.table || "—"}</p>
                       <span className="text-[0.72rem] text-ink-muted">{timeAgo(c.createdAt)}</span>
                     </div>
                     {c.note && <p className="text-[0.84rem] text-ink-muted mt-1">{c.note}</p>}
@@ -856,7 +856,7 @@ function SettingsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
           </div>
           <div className="field">
             <label className="label">Tagline</label>
-            <input className="input" value={form.tagline} onChange={(e) => set("tagline", e.target.value)} placeholder="1234" />
+            <input className="input" value={form.tagline} onChange={(e) => set("tagline", e.target.value)} placeholder="e.g. Fresh food. Honest prices." />
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -880,7 +880,7 @@ function SettingsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="field">
             <label className="label">UPI ID</label>
-            <input className="input font-mono text-[0.9rem]" value={form.upiId} onChange={(e) => set("upiId", e.target.value)} placeholder="1234" />
+            <input className="input font-mono text-[0.9rem]" value={form.upiId} onChange={(e) => set("upiId", e.target.value)} placeholder="name@bank" />
           </div>
           <div className="field">
             <label className="label">UPI display name</label>
@@ -889,14 +889,14 @@ function SettingsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
         </div>
         <div className="field">
           <label className="label">Google review link</label>
-          <input className="input" value={form.googleReviewUrl} onChange={(e) => set("googleReviewUrl", e.target.value)} placeholder="1234" />
+          <input className="input" value={form.googleReviewUrl} onChange={(e) => set("googleReviewUrl", e.target.value)} placeholder="https://g.page/r/..." />
         </div>
 
         <div className="my-6 border-t border-line" />
         <label className="inline-flex items-center gap-3 text-[0.92rem] text-ink cursor-pointer">
           <input type="checkbox" checked={form.callWaiterEnabled} onChange={(e) => set("callWaiterEnabled", e.target.checked)} className="accent-brand w-4 h-4" />
           <span>
-            <span className="font-medium block">Enable ΓÇ£Call waiterΓÇ¥ button</span>
+            <span className="font-medium block">Enable &quot;Call waiter&quot; button</span>
             <span className="text-[0.8rem] text-ink-muted">Show a button on your public page that lets customers request assistance.</span>
           </span>
         </label>

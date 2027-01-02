@@ -20,16 +20,25 @@ type AdminRestaurant = {
 
 const KEY_STORAGE = "qrserve_admin_key";
 
+function getSavedAdminKey() {
+  return sessionStorage.getItem(KEY_STORAGE) || "";
+}
+
+function clearSavedAdminKey() {
+  sessionStorage.removeItem(KEY_STORAGE);
+}
+
 export default function AdminPage() {
   const [key, setKey] = useState("");
   const [inputKey, setInputKey] = useState("");
   const [restaurants, setRestaurants] = useState<AdminRestaurant[]>([]);
-  const [filter, setFilter] = useState<"all" | RestaurantStatus>("pending");
+  const [filter, setFilter] = useState<"all" | RestaurantStatus>("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [origin, setOrigin] = useState("");
 
   const loadRestaurants = useCallback(async (adminKey: string): Promise<boolean> => {
     setLoading(true);
@@ -52,8 +61,9 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem(KEY_STORAGE) || "";
-    if (!saved) return;
+    const timer = setTimeout(() => setOrigin(window.location.origin), 0);
+    const saved = getSavedAdminKey();
+    if (!saved) return () => clearTimeout(timer);
     let active = true;
     fetch("/api/admin", { headers: { "x-admin-key": saved } })
       .then((res) => (res.ok ? res.json() : null))
@@ -63,11 +73,14 @@ export default function AdminPage() {
           setRestaurants(data.restaurants || []);
           setKey(saved);
         } else {
-          sessionStorage.removeItem(KEY_STORAGE);
+          clearSavedAdminKey();
         }
       })
       .catch(() => {});
-    return () => { active = false; };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -124,20 +137,24 @@ export default function AdminPage() {
     }
   };
 
-  const copyLoginDetails = async (r: AdminRestaurant) => {
-    const origin = window.location.origin;
-    const text = `${r.name} Dashboard Login\nDashboard URL: ${origin}/dashboard?r=${r.slug}\nPIN: ${r.ownerPin}`;
+  const copyText = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedId(r.id);
-      setTimeout(() => setCopiedId((prev) => (prev === r.id ? null : prev)), 2000);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
     } catch {
-      setError("Could not copy. Please copy manually.");
+      setError("Could not copy. Please select and copy the URL manually.");
     }
   };
 
+  const copyLoginDetails = async (r: AdminRestaurant) => {
+    const base = origin || window.location.origin;
+    const text = `${r.name} Dashboard Login\nDashboard URL: ${base}/dashboard?r=${r.slug}\nPIN: ${r.ownerPin}`;
+    await copyText(`details-${r.id}`, text);
+  };
+
   const logout = () => {
-    sessionStorage.removeItem(KEY_STORAGE);
+    clearSavedAdminKey();
     setKey("");
     setRestaurants([]);
   };
@@ -197,18 +214,18 @@ export default function AdminPage() {
         ) : (
           <div>
             <div className="mb-6">
-              <h1 className="font-display text-[2rem] text-ink mb-1">Restaurant approvals</h1>
-              <p className="text-ink-muted text-[0.9rem]">New restaurants stay hidden publicly until you approve them.</p>
+              <h1 className="font-display text-[2rem] text-ink mb-1">Restaurants &amp; owner URLs</h1>
+              <p className="text-ink-muted text-[0.9rem]">Approve restaurants, view and share each owner&apos;s dashboard URL and PIN, and open their pages.</p>
             </div>
 
             {error && <div className="mb-4 bg-[#fdeeed] border border-[#f5dada] text-[#b83d2e] rounded-lg px-4 py-3 text-[0.88rem]">{error}</div>}
 
             <div className="flex gap-2 flex-wrap mb-6">
               {([
+                ["all", `All (${counts.all})`],
                 ["pending", `Pending (${counts.pending})`],
                 ["approved", `Approved (${counts.approved})`],
                 ["rejected", `Rejected (${counts.rejected})`],
-                ["all", `All (${counts.all})`],
               ] as const).map(([k, label]) => (
                 <button key={k} onClick={() => setFilter(k)} className={`px-4 py-2.5 rounded-lg text-[0.86rem] font-semibold transition-colors ${filter === k ? "bg-ink text-white" : "bg-white text-ink-muted border border-line hover:text-ink"}`}>
                   {label}
@@ -221,59 +238,83 @@ export default function AdminPage() {
                 No restaurants in this list.
               </div>
             ) : (
-              <div className="space-y-3">
-                {visible.map((r) => (
-                  <div key={r.id} className="bg-white border border-line rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <p className="font-semibold text-[1.05rem] text-ink">{r.name}</p>
-                        <span className={`text-[0.7rem] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full ${badgeClass(r.status)}`}>{r.status}</span>
+              <div className="space-y-4">
+                {visible.map((r) => {
+                  const dashUrl = `${origin}/dashboard?r=${r.slug}`;
+                  const publicUrl = `${origin}/r/${r.slug}`;
+                  return (
+                    <div key={r.id} className="bg-white border border-line rounded-xl p-5 flex flex-col xl:flex-row xl:items-start justify-between gap-5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <p className="font-semibold text-[1.05rem] text-ink">{r.name}</p>
+                          <span className={`text-[0.7rem] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full ${badgeClass(r.status)}`}>{r.status}</span>
+                        </div>
+                        <p className="text-[0.84rem] text-ink-muted mt-1">{r.phone} · UPI: {r.upiId} · {r.menuItemCount} menu items · {r.scanCount} scans</p>
+
+                        <div className="mt-3 bg-[#f8faf9] border border-line rounded-lg p-3.5 space-y-2.5">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <span className="text-[0.76rem] font-semibold text-ink w-[150px] shrink-0">Share URL (for owner):</span>
+                            <span className="font-mono text-[0.78rem] text-ink bg-white border border-line rounded px-2 py-1 break-all flex-1">{dashUrl}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button onClick={() => copyText(`dash-${r.id}`, dashUrl)} className="btn btn-primary py-1 px-2.5 text-[0.75rem]">
+                                {copiedId === `dash-${r.id}` ? "Copied!" : "Copy URL"}
+                              </button>
+                              <a href={dashUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost py-1 px-2 text-[0.75rem]">Open</a>
+                            </div>
+                          </div>
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <span className="text-[0.76rem] font-semibold text-ink w-[150px] shrink-0">Public menu URL:</span>
+                            <span className="font-mono text-[0.78rem] text-ink-muted bg-white border border-line rounded px-2 py-1 break-all flex-1">{publicUrl}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button onClick={() => copyText(`pub-${r.id}`, publicUrl)} className="btn btn-outline py-1 px-2.5 text-[0.75rem]">
+                                {copiedId === `pub-${r.id}` ? "Copied!" : "Copy"}
+                              </button>
+                              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost py-1 px-2 text-[0.75rem]">Open</a>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <label className="text-[0.75rem] text-ink-muted" htmlFor={`pin-${r.id}`}>Owner PIN:</label>
+                          <input
+                            id={`pin-${r.id}`}
+                            className="input w-[100px] py-1.5 px-2.5 text-[0.85rem] font-mono"
+                            value={pinInputs[r.id] ?? r.ownerPin}
+                            maxLength={4}
+                            inputMode="numeric"
+                            onChange={(e) => setPinInputs((prev) => ({ ...prev, [r.id]: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
+                          />
+                          {(pinInputs[r.id] ?? r.ownerPin) !== r.ownerPin && (
+                            <button onClick={() => savePin(r)} disabled={busyId === r.id} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">Save PIN</button>
+                          )}
+                          <button onClick={() => copyLoginDetails(r)} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">
+                            {copiedId === `details-${r.id}` ? "Copied!" : "Copy URL + PIN message"}
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-[0.84rem] text-ink-muted mt-1">/r/{r.slug} · {r.phone} · UPI: {r.upiId}</p>
-                      {r.address && <p className="text-[0.82rem] text-ink-muted mt-0.5">{r.address}</p>}
-                      <p className="text-[0.75rem] text-ink-muted mt-1.5">
-                        {r.menuItemCount} menu items · {r.scanCount} scans · {new Date(r.createdAt).toLocaleString()}
-                      </p>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <label className="text-[0.75rem] text-ink-muted" htmlFor={`pin-${r.id}`}>Owner PIN:</label>
-                        <input
-                          id={`pin-${r.id}`}
-                          className="input w-[100px] py-1.5 px-2.5 text-[0.85rem] font-mono"
-                          value={pinInputs[r.id] ?? r.ownerPin}
-                          maxLength={4}
-                          inputMode="numeric"
-                          onChange={(e) => setPinInputs((prev) => ({ ...prev, [r.id]: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
-                        />
-                        {(pinInputs[r.id] ?? r.ownerPin) !== r.ownerPin && (
-                          <button onClick={() => savePin(r)} disabled={busyId === r.id} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">Save PIN</button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {r.status !== "approved" && (
+                          <button onClick={() => changeStatus(r.id, "approved")} disabled={busyId === r.id} className="btn btn-primary py-2 px-4 text-[0.84rem] disabled:opacity-60">
+                            {busyId === r.id ? "..." : "Approve"}
+                          </button>
                         )}
-                        <button onClick={() => copyLoginDetails(r)} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">
-                          {copiedId === r.id ? "Copied!" : "Copy URL + PIN"}
-                        </button>
+                        {r.status !== "pending" && (
+                          <button onClick={() => changeStatus(r.id, "pending")} disabled={busyId === r.id} className="btn btn-outline py-2 px-4 text-[0.84rem] disabled:opacity-60">
+                            Suspend
+                          </button>
+                        )}
+                        {r.status !== "rejected" && (
+                          <button onClick={() => changeStatus(r.id, "rejected")} disabled={busyId === r.id} className="btn btn-outline py-2 px-4 text-[0.84rem] text-[#b83d2e] hover:bg-[#fdeeed] disabled:opacity-60">
+                            Reject
+                          </button>
+                        )}
+                        {r.status === "approved" && (
+                          <a href={`/r/${r.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem]">View live</a>
+                        )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {r.status !== "approved" && (
-                        <button onClick={() => changeStatus(r.id, "approved")} disabled={busyId === r.id} className="btn btn-primary py-2 px-4 text-[0.84rem] disabled:opacity-60">
-                          {busyId === r.id ? "..." : "Approve"}
-                        </button>
-                      )}
-                      {r.status !== "pending" && (
-                        <button onClick={() => changeStatus(r.id, "pending")} disabled={busyId === r.id} className="btn btn-outline py-2 px-4 text-[0.84rem] disabled:opacity-60">
-                          Suspend
-                        </button>
-                      )}
-                      {r.status !== "rejected" && (
-                        <button onClick={() => changeStatus(r.id, "rejected")} disabled={busyId === r.id} className="btn btn-outline py-2 px-4 text-[0.84rem] text-[#b83d2e] hover:bg-[#fdeeed] disabled:opacity-60">
-                          Reject
-                        </button>
-                      )}
-                      {r.status === "approved" && (
-                        <a href={`/r/${r.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem]">View live</a>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
