@@ -153,6 +153,18 @@ export default function DashboardPage() {
         setStage("pin");
         return;
       }
+
+      const saved = readDashSession();
+      if (saved) {
+        setOwnerSlug(saved.slug);
+        setPin(saved.pin);
+        const ok = await loginWithCredentials({ slug: saved.slug, credential: saved.pin });
+        if (ok) {
+          window.history.replaceState({}, "", `/dashboard?r=${encodeURIComponent(saved.slug)}${tabParam === "calls" ? "&tab=calls" : ""}`);
+          return;
+        }
+        clearDashSession();
+      }
       setStage("admin-login");
     };
     init().catch(() => setStage("admin-login"));
