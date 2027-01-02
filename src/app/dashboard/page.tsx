@@ -7,14 +7,19 @@ import { timeAgo } from "@/lib/utils";
 
 type RestaurantSummary = { id: string; slug: string; name: string; phone: string; createdAt: string };
 
+const ADMIN_KEY_STORAGE = "qrserve_admin_key";
+
 function makeLocalId(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export default function DashboardPage() {
-  const [stage, setStage] = useState<"loading" | "pick" | "pin" | "ready">("loading");
+  const [stage, setStage] = useState<"loading" | "admin-login" | "owner-login" | "pick" | "pin" | "ready">("loading");
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
+  const [ownerSlug, setOwnerSlug] = useState("");
+  const [adminKey, setAdminKey] = useState("");
+  const [adminInput, setAdminInput] = useState("");
   const [pin, setPin] = useState("");
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [tab, setTab] = useState<"overview" | "menu" | "specials" | "settings" | "calls">("overview");
@@ -25,36 +30,32 @@ export default function DashboardPage() {
   const [newlyCreated, setNewlyCreated] = useState(false);
   const [initialTableCount, setInitialTableCount] = useState<number>(10);
 
-  const selectedSummary = restaurants.find((r) => r.id === selectedId) || null;
 
-  const fetchRestaurant = useCallback(async (id: string, pinValue: string, silent = false): Promise<boolean> => {
-    if (!silent) { setError(""); }
-    const res = await fetch(`/api/restaurants?id=${encodeURIComponent(id)}`);
-    const data = await res.json();
+  const loginWithCredentials = useCallback(async (opts: { id?: string; slug?: string; credential: string }): Promise<boolean> => {
+    const res = await fetch("/api/restaurants", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: opts.id || "", slug: opts.slug || "", pin: opts.credential, patch: {} }),
+    });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (!silent) setError(data.error || "Could not load restaurant.");
-      setStage("pin");
+      setError(data.error === "Invalid PIN" ? "Wrong PIN. Please try again." : (data.error || "Could not log in."));
       return false;
     }
-    const verify = await fetch("/api/restaurants", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, pin: pinValue, patch: {} }) });
-    if (!verify.ok) {
-      if (!silent) setError("Wrong PIN. Please try again.");
-      setStage("pin");
-      return false;
-    }
-    const verified = await verify.json();
-    setRestaurant(verified.restaurant);
-    localStorage.setItem("qrserve_restaurant_id", id);
-    localStorage.setItem("qrserve_pin", pinValue);
+    setRestaurant(data.restaurant);
+    setPin(opts.credential);
+    localStorage.setItem("qrserve_restaurant_id", data.restaurant.id);
+    localStorage.removeItem("qrserve_pin");
     setStage("ready");
     return true;
   }, []);
 
-  const loadRestaurants = useCallback(async () => {
-    const res = await fetch("/api/restaurants");
+  const loadAdminRestaurants = useCallback(async (key: string): Promise<boolean> => {
+    const res = await fetch("/api/restaurants", { headers: { "x-admin-key": key } });
+    if (!res.ok) return false;
     const data = await res.json();
     setRestaurants(data.restaurants || []);
-    return (data.restaurants || []) as RestaurantSummary[];
+    return true;
   }, []);
 
   useEffect(() => {
@@ -65,39 +66,74 @@ export default function DashboardPage() {
       if (Number.isFinite(tParam) && tParam >= 1) {
         setInitialTableCount(Math.max(1, Math.min(200, Math.round(tParam))));
       }
-      const storedId = localStorage.getItem("qrserve_restaurant_id") || "";
-      const storedPin = localStorage.getItem("qrserve_pin") || "";
-      const list = await loadRestaurants();
-      if (storedId && list.some((r) => r.id === storedId)) {
-        setSelectedId(storedId);
-        if (storedPin) {
-          setPin(storedPin);
-          const ok = await fetchRestaurant(storedId, storedPin, true);
-          if (ok) return;
+      const slugParam = (params.get("r") || "").trim();
+      const pinParam = (params.get("pin") || "").trim();
+      const savedAdminKey = sessionStorage.getItem(ADMIN_KEY_STORAGE) || "";
+
+      if (savedAdminKey && (await loadAdminRestaurants(savedAdminKey))) {
+        setAdminKey(savedAdminKey);
+        setPin(savedAdminKey);
+        if (slugParam) {
+          const listRes = await fetch("/api/restaurants", { headers: { "x-admin-key": savedAdminKey } });
+          const listData = await listRes.json();
+          const found = ((listData.restaurants || []) as RestaurantSummary[]).find((x) => x.slug === slugParam);
+          if (found && (await loginWithCredentials({ id: found.id, credential: savedAdminKey }))) return;
+        }
+        setStage("pick");
+        return;
+      }
+
+      if (slugParam) {
+        setOwnerSlug(slugParam);
+        if (pinParam) {
+          const ok = await loginWithCredentials({ slug: slugParam, credential: pinParam });
+          if (ok) {
+            window.history.replaceState({}, "", `/dashboard?r=${encodeURIComponent(slugParam)}`);
+            return;
+          }
         }
         setStage("pin");
-      } else {
-        setStage("pick");
+        return;
       }
+      setStage("admin-login");
     };
-    init().catch(() => setStage("pick"));
-  }, [fetchRestaurant, loadRestaurants]);
+    init().catch(() => setStage("admin-login"));
+  }, [loadAdminRestaurants, loginWithCredentials]);
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const key = adminInput.trim();
+    if (!key) { setError("Enter admin password."); return; }
+    const ok = await loadAdminRestaurants(key);
+    if (!ok) { setError("Wrong admin password."); return; }
+    sessionStorage.setItem(ADMIN_KEY_STORAGE, key);
+    setAdminKey(key);
+    setPin(key);
+    setAdminInput("");
+    setStage("pick");
+  };
+
+  const handleOwnerLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const slug = ownerSlug.trim().replace(/^.*\/r\//, "").replace(/^\/+/, "").replace(/\/+$/, "");
+    if (!slug) { setError("Enter restaurant link or slug."); return; }
+    if (pin.length !== 4) { setError("Enter your 4-digit PIN."); return; }
+    await loginWithCredentials({ slug, credential: pin });
+  };
 
   const handlePick = (id: string) => {
     setSelectedId(id);
     setError("");
-    setStage("pin");
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    await fetchRestaurant(selectedId, pin);
+    loginWithCredentials({ id, credential: adminKey });
   };
 
   const refresh = async () => {
     if (!restaurant) return;
-    const res = await fetch(`/api/restaurants?id=${encodeURIComponent(restaurant.id)}`);
+    const res = await fetch(`/api/restaurants?id=${encodeURIComponent(restaurant.id)}`, {
+      headers: { "x-owner-pin": pin, "x-admin-key": adminKey || pin },
+    });
     const data = await res.json();
     if (res.ok) setRestaurant(data.restaurant);
   };
@@ -137,19 +173,22 @@ export default function DashboardPage() {
   }, [publicUrl]);
 
   const logout = () => {
+    sessionStorage.removeItem(ADMIN_KEY_STORAGE);
     localStorage.removeItem("qrserve_pin");
     localStorage.removeItem("qrserve_restaurant_id");
     setRestaurant(null);
     setPin("");
-    setStage("pick");
-    loadRestaurants();
+    setAdminKey("");
+    setRestaurants([]);
+    setOwnerSlug("");
+    setStage("admin-login");
   };
 
   if (stage === "loading") {
     return <div className="min-h-screen bg-paper flex items-center justify-center text-ink-muted">Loading...</div>;
   }
 
-  if (stage === "pick" || stage === "pin") {
+  if (stage !== "ready") {
     return (
       <div className="min-h-screen bg-paper text-ink">
         <header className="border-b border-line bg-white/90">
@@ -160,53 +199,81 @@ export default function DashboardPage() {
               </span>
               <span className="font-display text-[1.45rem] tracking-tight text-ink">QRServe</span>
             </Link>
-            <Link href="/register" className="text-[0.9rem] text-ink-muted hover:text-ink">Create a restaurant</Link>
+            <Link href="/" className="text-[0.9rem] text-ink-muted hover:text-ink">Home</Link>
           </div>
         </header>
         <main className="container-page py-14">
-          <div className="max-w-[560px] mx-auto">
-            <p className="text-[0.8rem] font-semibold tracking-[0.12em] uppercase text-brand mb-4">Restaurant dashboard</p>
-            <h1 className="font-display text-[2.2rem] md:text-[2.8rem] leading-[1.1] tracking-tight text-ink mb-3">Manage your QRServe page.</h1>
-            <p className="text-ink-muted mb-8 leading-relaxed">Pick your restaurant and enter your 4-digit PIN.</p>
+          <div className="max-w-[520px] mx-auto">
+            <p className="text-[0.8rem] font-semibold tracking-[0.12em] uppercase text-brand mb-4">Dashboard</p>
+            <h1 className="font-display text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-tight text-ink mb-3">Sign in to continue.</h1>
+            <p className="text-ink-muted mb-8 leading-relaxed text-[0.92rem]">Dashboards require admin login or a restaurant PIN provided by admin.</p>
 
-            {stage === "pick" && (
-              <div className="bg-white border border-line rounded-2xl p-6">
-                {restaurants.length === 0 ? (
-                  <div className="text-center py-6">
-                    <p className="text-ink-muted mb-4">No restaurants yet.</p>
-                    <Link href="/register" className="btn btn-primary">Register your restaurant</Link>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="label mb-3">Select your restaurant</p>
-                    {restaurants.map((r) => (
-                      <button key={r.id} onClick={() => handlePick(r.id)} className="w-full text-left px-4 py-3.5 rounded-xl border border-line hover:border-[#b9cfc3] hover:bg-brand-pale/40 transition-colors flex items-center justify-between gap-4">
-                        <div>
-                          <p className="font-medium text-ink">{r.name}</p>
-                          <p className="text-[0.78rem] text-ink-muted mt-0.5">/{r.slug}</p>
-                        </div>
-                        <svg className="text-[#b8b1a6]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 18 6-6-6-6"/></svg>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+            {error && <div className="mb-4 bg-[#fdeeed] border border-[#f5dada] text-[#b83d2e] rounded-lg px-4 py-3 text-[0.88rem]">{error}</div>}
+
+            {stage === "admin-login" && (
+              <form onSubmit={handleAdminLogin} className="bg-white border border-line rounded-2xl p-6">
+                <p className="font-medium text-ink mb-1">Admin login</p>
+                <p className="text-[0.84rem] text-ink-muted mb-5">Enter the admin password to open dashboards.</p>
+                <div className="field">
+                  <label className="label" htmlFor="adminPass">Admin password</label>
+                  <input id="adminPass" type="password" className="input" value={adminInput} onChange={(e) => setAdminInput(e.target.value)} placeholder="1234" autoFocus required />
+                </div>
+                <button type="submit" className="btn btn-primary w-full">Open admin dashboard</button>
+                <div className="mt-4 text-center">
+                  <button type="button" onClick={() => { setStage("owner-login"); setError(""); }} className="text-[0.84rem] text-ink-muted hover:text-ink underline">Log in as restaurant owner with PIN</button>
+                </div>
+              </form>
+            )}
+
+            {stage === "owner-login" && (
+              <form onSubmit={handleOwnerLogin} className="bg-white border border-line rounded-2xl p-6">
+                <p className="font-medium text-ink mb-1">Owner login</p>
+                <p className="text-[0.84rem] text-ink-muted mb-5">Enter the restaurant link and PIN shared by admin.</p>
+                <div className="field">
+                  <label className="label" htmlFor="ownerSlug">Restaurant link or name slug</label>
+                  <input id="ownerSlug" className="input" value={ownerSlug} onChange={(e) => setOwnerSlug(e.target.value)} placeholder="1234" required />
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="ownerPinInput">PIN</label>
+                  <input id="ownerPinInput" className="input max-w-[180px] tracking-[0.3em] font-mono" inputMode="numeric" pattern="\d{4}" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" required />
+                </div>
+                <button type="submit" className="btn btn-primary w-full">Log in</button>
+                <div className="mt-4 text-center">
+                  <button type="button" onClick={() => { setStage("admin-login"); setPin(""); setError(""); }} className="text-[0.84rem] text-ink-muted hover:text-ink underline">Admin login</button>
+                </div>
+              </form>
             )}
 
             {stage === "pin" && (
-              <form onSubmit={handleLogin} className="bg-white border border-line rounded-2xl p-6">
-                <button type="button" onClick={() => { setStage("pick"); setError(""); }} className="text-[0.84rem] text-ink-muted hover:text-ink mb-4 inline-flex items-center gap-1">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m15 18-6-6 6-6"/></svg> Change restaurant
-                </button>
-                <p className="font-medium text-ink mb-1">{selectedSummary?.name}</p>
-                <p className="text-[0.82rem] text-ink-muted mb-5">Enter your 4-digit dashboard PIN.</p>
+              <form onSubmit={(e) => { e.preventDefault(); handleOwnerLogin(e); }} className="bg-white border border-line rounded-2xl p-6">
+                <p className="font-medium text-ink mb-1">Restaurant: /{ownerSlug}</p>
+                <p className="text-[0.82rem] text-ink-muted mb-5">Enter the 4-digit PIN provided by admin.</p>
                 <div className="field">
                   <label className="label" htmlFor="pin">PIN</label>
-                  <input id="pin" className="input max-w-[200px] tracking-[0.3em] font-mono" inputMode="numeric" pattern="\d{4}" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••" autoFocus />
+                  <input id="pin" className="input max-w-[200px] tracking-[0.3em] font-mono" inputMode="numeric" pattern="\d{4}" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" autoFocus required />
                 </div>
-                {error && <p className="text-[0.85rem] text-[#b83d2e] mb-4">{error}</p>}
                 <button type="submit" className="btn btn-primary">Open dashboard</button>
               </form>
+            )}
+
+            {stage === "pick" && (
+              <div className="bg-white border border-line rounded-2xl p-6">
+                <p className="font-medium text-ink mb-3">Select a restaurant to manage (Admin)</p>
+                <div className="space-y-2">
+                  {restaurants.map((r) => (
+                    <button key={r.id} onClick={() => handlePick(r.id)} className="w-full text-left px-4 py-3.5 rounded-xl border border-line hover:border-[#b9cfc3] hover:bg-brand-pale/40 transition-colors flex items-center justify-between gap-4">
+                      <div>
+                        <p className="font-medium text-ink">{r.name}</p>
+                        <p className="text-[0.78rem] text-ink-muted mt-0.5">/{r.slug}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4 flex justify-between items-center">
+                  <Link href="/admin" className="text-[0.84rem] text-brand hover:underline">Go to approvals</Link>
+                  <button onClick={logout} className="text-[0.84rem] text-ink-muted hover:text-ink">Log out</button>
+                </div>
+              </div>
             )}
           </div>
         </main>
@@ -217,6 +284,7 @@ export default function DashboardPage() {
   if (!restaurant) return null;
 
   const pendingCalls = restaurant.calls.filter((c) => c.status === "pending");
+  const rStatus = restaurant.status || "approved";
 
   return (
     <div className="min-h-screen bg-[#f6faf8] text-ink">
@@ -232,6 +300,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {adminKey && <Link href="/admin" className="btn btn-ghost text-[0.84rem] hidden sm:inline-flex">Approvals</Link>}
             <a href={`/r/${restaurant.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem]">View live page</a>
             <button onClick={logout} className="btn btn-ghost text-[0.84rem]">Log out</button>
           </div>
@@ -239,7 +308,13 @@ export default function DashboardPage() {
       </header>
 
       <div className="max-w-[1280px] mx-auto px-5 py-6">
-        {newlyCreated && (
+        {rStatus !== "approved" && (
+          <div className={`mb-5 rounded-xl px-5 py-4 border ${rStatus === "pending" ? "bg-[#fdf3e0] border-[#f1dfb9] text-[#7d520d]" : "bg-[#fdeeed] border-[#f5dada] text-[#9c3325]"}`}>
+            <p className="font-semibold text-[0.95rem]">{rStatus === "pending" ? "Pending admin approval" : "Restaurant not public"}</p>
+            <p className="text-[0.85rem] mt-0.5 leading-relaxed">The public QR page is only visible once this restaurant is approved by admin.</p>
+          </div>
+        )}
+        {newlyCreated && rStatus === "approved" && (
           <div className="mb-5 bg-brand-pale border border-[#cfe3d8] text-brand rounded-xl px-5 py-4 flex items-start justify-between gap-4">
             <div>
               <p className="font-semibold text-[0.95rem]">Your restaurant is live.</p>
@@ -253,7 +328,7 @@ export default function DashboardPage() {
           {([
             ["overview", "Overview"],
             ["menu", "Menu"],
-            ["specials", "Today's specials"],
+            ["specials", "Today\'s specials"],
             ["calls", `Waiter calls${pendingCalls.length ? ` (${pendingCalls.length})` : ""}`],
             ["settings", "Settings"],
           ] as const).map(([k, label]) => (
@@ -529,7 +604,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
           <p className="text-[0.86rem] text-ink-muted mt-1">Add categories and items. Changes go live when you hit Save menu.</p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-          <input className="input sm:w-[240px]" placeholder="New category name" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
+          <input className="input sm:w-[240px]" placeholder="1234" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
           <button onClick={addCategory} className="btn btn-outline py-2.5 px-4 shrink-0">Add category</button>
         </div>
       </div>
@@ -560,20 +635,20 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
                 <div className="md:col-span-5 space-y-3">
                   <div>
                     <label className="label">Item name</label>
-                    <input className="input" value={item.name} onChange={(e) => updateItem(cat.id, item.id, { name: e.target.value })} placeholder="e.g. Masala Dosa" />
+                    <input className="input" value={item.name} onChange={(e) => updateItem(cat.id, item.id, { name: e.target.value })} placeholder="1234" />
                   </div>
                   <div>
                     <label className="label">Description</label>
-                    <input className="input" value={item.description} onChange={(e) => updateItem(cat.id, item.id, { description: e.target.value })} placeholder="Short description" />
+                    <input className="input" value={item.description} onChange={(e) => updateItem(cat.id, item.id, { description: e.target.value })} placeholder="1234" />
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="label">Price (₹)</label>
+                  <label className="label">Price (Γé╣)</label>
                   <input className="input" type="number" min="0" value={item.price} onChange={(e) => updateItem(cat.id, item.id, { price: Number(e.target.value) })} />
                 </div>
                 <div className="md:col-span-3">
                   <label className="label">Image URL</label>
-                  <input className="input" value={item.image} onChange={(e) => updateItem(cat.id, item.id, { image: e.target.value })} placeholder="https://..." />
+                  <input className="input" value={item.image} onChange={(e) => updateItem(cat.id, item.id, { image: e.target.value })} placeholder="1234" />
                 </div>
                 <div className="md:col-span-2 flex flex-col gap-3">
                   <label className="label">Options</label>
@@ -635,15 +710,15 @@ function SpecialsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
             <div key={s.id} className="grid sm:grid-cols-12 gap-4 items-start border border-line rounded-xl p-4 bg-[#f7faf8]">
               <div className="sm:col-span-4">
                 <label className="label">Name</label>
-                <input className="input" value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} placeholder="e.g. Today's Thali" />
+                <input className="input" value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} placeholder="1234" />
               </div>
               <div className="sm:col-span-2">
-                <label className="label">Price (₹)</label>
+                <label className="label">Price (Γé╣)</label>
                 <input className="input" type="number" min="0" value={s.price} onChange={(e) => update(s.id, { price: Number(e.target.value) })} />
               </div>
               <div className="sm:col-span-5">
                 <label className="label">Description</label>
-                <input className="input" value={s.description} onChange={(e) => update(s.id, { description: e.target.value })} placeholder="Short note" />
+                <input className="input" value={s.description} onChange={(e) => update(s.id, { description: e.target.value })} placeholder="1234" />
               </div>
               <div className="sm:col-span-1 flex sm:justify-end pt-6">
                 <button onClick={() => remove(s.id)} className="text-[0.82rem] text-[#b85a4a] hover:underline">Remove</button>
@@ -701,7 +776,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
                 <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7f6ff] border border-[#ecdcc8]">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-ink">Table {c.table || "—"}</p>
+                      <p className="font-semibold text-ink">Table {c.table || "ΓÇö"}</p>
                       <span className="text-[0.72rem] text-ink-muted">{timeAgo(c.createdAt)}</span>
                     </div>
                     {c.note && <p className="text-[0.86rem] text-ink-muted mt-1">{c.note}</p>}
@@ -721,7 +796,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
                 <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7faf8] border border-[#efe9df]">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-medium text-ink-muted">Table {c.table || "—"}</p>
+                      <p className="font-medium text-ink-muted">Table {c.table || "ΓÇö"}</p>
                       <span className="text-[0.72rem] text-ink-muted">{timeAgo(c.createdAt)}</span>
                     </div>
                     {c.note && <p className="text-[0.84rem] text-ink-muted mt-1">{c.note}</p>}
@@ -781,7 +856,7 @@ function SettingsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
           </div>
           <div className="field">
             <label className="label">Tagline</label>
-            <input className="input" value={form.tagline} onChange={(e) => set("tagline", e.target.value)} placeholder="Short line under your name" />
+            <input className="input" value={form.tagline} onChange={(e) => set("tagline", e.target.value)} placeholder="1234" />
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -805,7 +880,7 @@ function SettingsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="field">
             <label className="label">UPI ID</label>
-            <input className="input font-mono text-[0.9rem]" value={form.upiId} onChange={(e) => set("upiId", e.target.value)} placeholder="yourname@upi" />
+            <input className="input font-mono text-[0.9rem]" value={form.upiId} onChange={(e) => set("upiId", e.target.value)} placeholder="1234" />
           </div>
           <div className="field">
             <label className="label">UPI display name</label>
@@ -814,14 +889,14 @@ function SettingsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
         </div>
         <div className="field">
           <label className="label">Google review link</label>
-          <input className="input" value={form.googleReviewUrl} onChange={(e) => set("googleReviewUrl", e.target.value)} placeholder="https://g.page/r/..." />
+          <input className="input" value={form.googleReviewUrl} onChange={(e) => set("googleReviewUrl", e.target.value)} placeholder="1234" />
         </div>
 
         <div className="my-6 border-t border-line" />
         <label className="inline-flex items-center gap-3 text-[0.92rem] text-ink cursor-pointer">
           <input type="checkbox" checked={form.callWaiterEnabled} onChange={(e) => set("callWaiterEnabled", e.target.checked)} className="accent-brand w-4 h-4" />
           <span>
-            <span className="font-medium block">Enable “Call waiter” button</span>
+            <span className="font-medium block">Enable ΓÇ£Call waiterΓÇ¥ button</span>
             <span className="text-[0.8rem] text-ink-muted">Show a button on your public page that lets customers request assistance.</span>
           </span>
         </label>

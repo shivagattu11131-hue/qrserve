@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -19,6 +17,7 @@ export default function RegisterPage() {
   const [tableCount, setTableCount] = useState("10");
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   const [error, setError] = useState("");
+  const [submittedSlug, setSubmittedSlug] = useState("");
 
   const onChange = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -30,16 +29,33 @@ export default function RegisterPage() {
       const res = await fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong");
-      const n = Math.max(1, Math.min(200, Number(tableCount) || 10));
       localStorage.setItem("qrserve_restaurant_id", data.restaurant.id);
       localStorage.setItem("qrserve_restaurant_slug", data.restaurant.slug);
-      localStorage.setItem("qrserve_pin", form.ownerPin || "1234");
-      router.push(`/dashboard?new=1&tables=${n}`);
+      localStorage.removeItem("qrserve_pin");
+      setStatus("idle");
+      setSubmittedSlug(data.restaurant.slug);
     } catch (err: unknown) {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
   };
+
+  if (submittedSlug) {
+    return (
+      <div className="min-h-screen bg-paper text-ink flex items-center justify-center px-5 py-16">
+        <div className="max-w-[560px] w-full bg-white border border-line rounded-2xl p-8 md:p-10 shadow-sm text-center">
+          <span className="inline-block text-[0.72rem] font-semibold uppercase tracking-wider bg-[#fdf3e0] text-[#9a6410] px-3 py-1.5 rounded-full mb-4">Pending admin approval</span>
+          <h1 className="font-display text-[2rem] md:text-[2.3rem] text-ink leading-tight mb-3">Registration received!</h1>
+          <p className="text-ink-muted leading-relaxed mb-6">
+            <span className="font-medium text-ink">{form.name}</span> has been submitted to admin for review. Once approved, admin will share your dashboard link and PIN with you.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/" className="btn btn-primary py-3 px-6">Back to home</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -51,7 +67,7 @@ export default function RegisterPage() {
             </span>
             <span className="font-display text-[1.45rem] tracking-tight text-ink">QRServe</span>
           </Link>
-          <Link href="/dashboard" className="text-[0.9rem] text-ink-muted hover:text-ink">Already registered? Open dashboard</Link>
+          <Link href="/" className="text-[0.9rem] text-ink-muted hover:text-ink">Home</Link>
         </div>
       </header>
 
@@ -128,25 +144,18 @@ export default function RegisterPage() {
               </div>
 
               <div className="my-6 border-t border-line" />
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="field">
-                  <label className="label" htmlFor="pin">Dashboard PIN (4 digits) *</label>
-                  <input id="pin" className="input" required inputMode="numeric" pattern="\d{4}" maxLength={4} placeholder="e.g. 1234" value={form.ownerPin} onChange={(e) => onChange("ownerPin", e.target.value.replace(/\D/g, "").slice(0, 4))} />
-                  <p className="text-[0.74rem] text-ink-muted mt-1.5">You&apos;ll use this to open your dashboard.</p>
-                </div>
-                <div className="field">
-                  <label className="label" htmlFor="tableCount">Number of tables</label>
-                  <input id="tableCount" className="input" type="number" min={1} max={200} value={tableCount} onChange={(e) => setTableCount(e.target.value)} />
-                  <p className="text-[0.74rem] text-ink-muted mt-1.5">We&apos;ll prepare a separate QR code for each table.</p>
-                </div>
+              <div className="field">
+                <label className="label" htmlFor="tableCount">Number of tables</label>
+                <input id="tableCount" className="input max-w-[200px]" type="number" min={1} max={200} value={tableCount} onChange={(e) => setTableCount(e.target.value)} />
+                <p className="text-[0.74rem] text-ink-muted mt-1.5">We&apos;ll prepare a separate QR code for each table.</p>
               </div>
 
               {error && <p className="text-[0.88rem] text-[#b83d2e] mb-4 bg-[#fbeae8] border border-[#f2d4d1] rounded-lg px-4 py-3">{error}</p>}
 
               <button type="submit" disabled={status === "saving"} className="btn btn-primary w-full py-3.5 text-[1rem] disabled:opacity-60">
-                {status === "saving" ? "Creating your restaurant..." : "Create my restaurant"}
+                {status === "saving" ? "Submitting for approval..." : "Submit for approval"}
               </button>
-              <p className="text-[0.75rem] text-ink-muted mt-4 text-center">By continuing, you agree to set up a QRServe account for your restaurant.</p>
+              <p className="text-[0.75rem] text-ink-muted mt-4 text-center">Every new restaurant requires admin approval before going live publicly.</p>
             </form>
           </div>
         </div>

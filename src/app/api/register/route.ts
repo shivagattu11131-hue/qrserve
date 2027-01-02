@@ -20,8 +20,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "PIN must be 4 digits." }, { status: 400 });
     }
 
-    const r = await createRestaurant({ name, phone, address, upiId, upiName, googleReviewUrl, hours, ownerPin: ownerPin || "1234" });
-    return NextResponse.json({ ok: true, restaurant: { id: r.id, slug: r.slug, name: r.name } });
+    const defaultPin = String(Math.floor(1000 + Math.random() * 9000));
+    const r = await createRestaurant({ name, phone, address, upiId, upiName, googleReviewUrl, hours, ownerPin: ownerPin || defaultPin });
+    return NextResponse.json({ ok: true, restaurant: { id: r.id, slug: r.slug, name: r.name, status: r.status } });
   } catch {
     return NextResponse.json({ error: "Could not create restaurant." }, { status: 500 });
   }

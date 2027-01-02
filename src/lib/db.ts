@@ -1,6 +1,6 @@
 ﻿import { promises as fs } from "fs";
 import path from "path";
-import { Restaurant, WaiterCall } from "./types";
+import { Restaurant, RestaurantStatus, WaiterCall } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "restaurants.json");
@@ -19,10 +19,15 @@ function slugify(name: string) {
     .slice(0, 40) || "restaurant";
 }
 
+export function getRestaurantStatus(r: Restaurant): RestaurantStatus {
+  return r.status || "approved";
+}
+
 function seedRestaurant(): Restaurant {
   return {
     id: uid("r"),
     slug: "demo-cafe",
+    status: "approved",
     name: "Demo Cafe",
     tagline: "Fresh food. Honest prices.",
     phone: "+91 98765 43210",
@@ -130,6 +135,7 @@ export async function createRestaurant(input: {
   const r: Restaurant = {
     id: uid("r"),
     slug,
+    status: "pending",
     name: input.name.trim(),
     tagline: "Good food, made with care.",
     phone: input.phone.trim(),
@@ -175,7 +181,7 @@ export async function updateRestaurant(id: string, patch: Partial<Restaurant>): 
 export async function incrementScan(slug: string) {
   const all = await readAll();
   const r = all.find((x) => x.slug === slug);
-  if (r) {
+  if (r && getRestaurantStatus(r) === "approved") {
     r.scanCount = (r.scanCount || 0) + 1;
     await writeAll(all);
   }
@@ -184,7 +190,7 @@ export async function incrementScan(slug: string) {
 export async function incrementMenuView(slug: string) {
   const all = await readAll();
   const r = all.find((x) => x.slug === slug);
-  if (r) {
+  if (r && getRestaurantStatus(r) === "approved") {
     r.menuViewCount = (r.menuViewCount || 0) + 1;
     await writeAll(all);
   }
@@ -193,7 +199,7 @@ export async function incrementMenuView(slug: string) {
 export async function addWaiterCall(slug: string, table: string, note: string) {
   const all = await readAll();
   const r = all.find((x) => x.slug === slug);
-  if (!r) return null;
+  if (!r || getRestaurantStatus(r) !== "approved") return null;
   const call: WaiterCall = {
     id: uid("call"),
     table: table.trim() || "Unknown table",

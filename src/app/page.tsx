@@ -50,7 +50,7 @@ export default function Home() {
             <Link href="/r/demo-cafe" className="hover:text-ink transition-colors">Live demo</Link>
           </nav>
           <div className="flex items-center gap-2 shrink-0">
-            <Link href="/dashboard" className="btn btn-ghost hidden sm:inline-flex">Dashboard</Link>
+
             <Link href="/register" className="btn btn-primary px-4 sm:px-6 py-2.5 sm:py-3 text-[0.88rem] sm:text-[0.95rem]">Get started</Link>
           </div>
         </div>
@@ -260,7 +260,6 @@ export default function Home() {
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-[0.86rem] text-ink-muted">
             <a href="#features" className="hover:text-ink">Features</a>
             <a href="#pricing" className="hover:text-ink">Pricing</a>
-            <Link href="/dashboard" className="hover:text-ink">Dashboard</Link>
             <Link href="/r/demo-cafe" className="hover:text-ink">Demo</Link>
           </div>
           <p className="text-[0.8rem] text-[#8a948f]">© 2027 QRServe. Made for restaurants.</p>

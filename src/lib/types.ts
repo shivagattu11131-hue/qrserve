@@ -29,9 +29,12 @@ export type WaiterCall = {
   status: "pending" | "done";
 };
 
+export type RestaurantStatus = "pending" | "approved" | "rejected";
+
 export type Restaurant = {
   id: string;
   slug: string;
+  status: RestaurantStatus;
   name: string;
   tagline: string;
   phone: string;
