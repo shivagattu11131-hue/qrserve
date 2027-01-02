@@ -19,6 +19,9 @@ function IconMenu() {
 function IconBell() {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>;
 }
+function IconFeedback() {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>;
+}
 function IconClock() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>;
 }
@@ -29,7 +32,7 @@ function IconPhone() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07A19.5 19.5 0 0 1 5.17 12.8 19.8 19.8 0 0 1 2.11 4.14 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L8.1 10a16 16 0 0 0 5.9 5.9l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 16.9Z"/></svg>;
 }
 
-type View = "home" | "menu" | "pay" | "call";
+type View = "home" | "menu" | "pay" | "call" | "feedback";
 
 type Props = { restaurant: Restaurant; table: string; source: string };
 
@@ -40,6 +43,12 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
   const [tableInput, setTableInput] = useState(table);
   const [callStatus, setCallStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [amount, setAmount] = useState("");
+  const [feedbackItem, setFeedbackItem] = useState("");
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackMsg, setFeedbackMsg] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [feedbackError, setFeedbackError] = useState("");
+  const menuItems = useMemo(() => r.categories.flatMap((c) => c.items.map((i) => ({ id: i.id, name: i.name, category: c.name }))), [r.categories]);
 
   useEffect(() => {
     fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: r.slug, type: "scan", source }) }).catch(() => {});
@@ -67,6 +76,28 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
     }
   };
 
+  const submitFeedback = async () => {
+    if (!feedbackMsg.trim() && !feedbackItem) {
+      setFeedbackError("Please select an item or write a message.");
+      return;
+    }
+    setFeedbackStatus("sending");
+    setFeedbackError("");
+    try {
+      const selected = menuItems.find((m) => m.id === feedbackItem);
+      const res = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: r.slug, table: tableInput, itemId: feedbackItem, itemName: selected?.name || "", rating: feedbackRating, message: feedbackMsg }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not send feedback");
+      setFeedbackStatus("sent");
+      setFeedbackMsg("");
+      setFeedbackItem("");
+      setFeedbackRating(5);
+    } catch (err) {
+      setFeedbackStatus("error");
+      setFeedbackError(err instanceof Error ? err.message : "Could not send feedback");
+    }
+  };
+
   const header = (
     <div className="bg-white/95 backdrop-blur border-b border-line sticky top-0 z-30">
       <div className="max-w-[720px] mx-auto px-5 py-4 flex items-center gap-3">
@@ -81,7 +112,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
         )}
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-[0.98rem] text-ink truncate leading-tight">{r.name}</p>
-          <p className="text-[0.72rem] text-ink-muted truncate">{view === "home" ? r.tagline || r.address : view === "menu" ? "Digital menu" : view === "pay" ? "Pay via UPI" : "Call for assistance"}</p>
+          <p className="text-[0.72rem] text-ink-muted truncate">{view === "home" ? r.tagline || r.address : view === "menu" ? "Digital menu" : view === "pay" ? "Pay via UPI" : view === "call" ? "Call for assistance" : "Share feedback"}</p>
         </div>
         {table && view === "home" && <span className="text-[0.68rem] font-semibold tracking-wide uppercase text-brand bg-brand-pale px-2.5 py-1 rounded-full">Table {table}</span>}
       </div>
@@ -161,6 +192,15 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
                   <svg className="text-[#8fb5a4] group-hover:text-brand transition-colors shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
               )}
+
+              <button onClick={() => { setView("feedback"); setFeedbackStatus("idle"); setFeedbackError(""); }} className="w-full text-left bg-white border border-line rounded-2xl p-4 flex items-center gap-4 hover:border-[#cfdad3] hover:shadow-[0_4px_16px_-8px_rgba(26,46,37,0.12)] transition-all group">
+                <span className="w-12 h-12 rounded-xl bg-[#eef6ff] text-[#2f6fb3] flex items-center justify-center shrink-0"><IconFeedback /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-[1rem] text-ink">Give Feedback</p>
+                  <p className="text-[0.78rem] text-ink-muted mt-0.5">Tell the owner about a dish or your experience</p>
+                </div>
+                <svg className="text-[#8fb5a4] group-hover:text-brand transition-colors shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
             </div>
 
             <div className="mt-8 bg-white border border-line rounded-2xl p-5 space-y-4">
@@ -255,6 +295,56 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {view === "feedback" && (
+          <div className="animate-fade-in max-w-[520px]">
+            <h2 className="font-display text-[2rem] text-ink tracking-tight mb-1">Give feedback</h2>
+            <p className="text-[0.9rem] text-ink-muted mb-7 leading-relaxed">Share feedback about a dish or your experience. The restaurant owner can see this.</p>
+
+            <div className="bg-white border border-line rounded-2xl p-6">
+              {feedbackStatus === "sent" ? (
+                <div className="text-center py-6">
+                  <div className="w-14 h-14 rounded-full bg-brand-pale text-brand flex items-center justify-center mx-auto mb-4">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </div>
+                  <p className="font-display text-[1.5rem] text-ink mb-1">Thank you</p>
+                  <p className="text-[0.9rem] text-ink-muted mb-6">Your feedback was sent to the restaurant.</p>
+                  <button onClick={() => { setFeedbackStatus("idle"); setView("home"); }} className="btn btn-outline">Back to home</button>
+                </div>
+              ) : (
+                <>
+                  <div className="field">
+                    <label className="label" htmlFor="fb-item">Item (optional)</label>
+                    <select id="fb-item" className="input" value={feedbackItem} onChange={(e) => setFeedbackItem(e.target.value)}>
+                      <option value="">General feedback</option>
+                      {menuItems.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name} ({m.category})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <p className="label">Rating</p>
+                    <div className="flex items-center gap-2">
+                      {[1,2,3,4,5].map((n) => (
+                        <button key={n} type="button" onClick={() => setFeedbackRating(n)} className={`w-10 h-10 rounded-lg border text-[1rem] ${feedbackRating >= n ? "bg-[#fdf3e0] border-[#f1d38a] text-[#c98a12]" : "bg-white border-line text-ink-muted"}`} aria-label={`${n} star`}>?</button>
+                      ))}
+                      <span className="text-[0.82rem] text-ink-muted ml-1">{feedbackRating}/5</span>
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="fb-msg">Message</label>
+                    <textarea id="fb-msg" className="input min-h-[110px] resize-y" placeholder="e.g. Loved the Vennela, but it was a bit too spicy..." value={feedbackMsg} onChange={(e) => setFeedbackMsg(e.target.value)} />
+                  </div>
+                  {feedbackError && <p className="text-[0.85rem] text-[#b83d2e] mb-4">{feedbackError}</p>}
+                  <button onClick={submitFeedback} disabled={feedbackStatus === "sending"} className="btn btn-primary w-full py-3.5 disabled:opacity-60">
+                    <IconFeedback />
+                    {feedbackStatus === "sending" ? "Sending..." : "Send feedback"}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
 

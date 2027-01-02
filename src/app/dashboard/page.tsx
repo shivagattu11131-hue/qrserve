@@ -62,7 +62,7 @@ export default function DashboardPage() {
   const [pin, setPin] = useState("");
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [role, setRole] = useState<Role>("owner");
-  const [tab, setTab] = useState<"overview" | "menu" | "specials" | "settings" | "calls">("overview");
+  const [tab, setTab] = useState<"overview" | "menu" | "specials" | "calls" | "feedback" | "settings">("overview");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -432,8 +432,9 @@ export default function DashboardPage() {
             {([
               ["overview", "Overview"],
               ["menu", "Menu"],
-              ["specials", "Today\'s specials"],
+              ["specials", "Today's specials"],
               ["calls", `Waiter calls${pendingCalls.length ? ` (${pendingCalls.length})` : ""}`],
+              ["feedback", `Feedback${((restaurant.feedbacks || []).length) ? ` (${(restaurant.feedbacks || []).length})` : ""}`],
               ["settings", "Settings"],
             ] as const).map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-lg text-[0.86rem] font-semibold whitespace-nowrap transition-colors ${tab === k ? "bg-ink text-white" : "bg-white text-ink-muted border border-line hover:text-ink"}`}>
@@ -454,6 +455,7 @@ export default function DashboardPage() {
             {tab === "menu" && <MenuTab restaurant={restaurant} pin={pin} onSaved={setRestaurant} setError={setError} setNotice={setNotice} setSaving={setSaving} saving={saving} />}
             {tab === "specials" && <SpecialsTab restaurant={restaurant} onSave={(specials) => savePatch({ specials })} saving={saving} />}
             {tab === "calls" && <CallsTab restaurant={restaurant} pin={pin} onRefresh={refresh} isStaff={false} />}
+            {tab === "feedback" && <FeedbackTab restaurant={restaurant} onRefresh={refresh} />}
             {tab === "settings" && <SettingsTab restaurant={restaurant} onSave={(patch) => savePatch(patch)} saving={saving} />}
           </>
         )}
@@ -1124,6 +1126,48 @@ function CallsTab({ restaurant, pin, onRefresh, isStaff }: { restaurant: Restaur
         )}
       </div>
       <p className="text-[0.8rem] text-ink-muted">Tip: keep this page open during service. For real background phone alerts, enable notifications above (HTTPS required; on iPhone install to Home Screen first).</p>
+    </div>
+  );
+}
+
+function FeedbackTab({ restaurant, onRefresh }: { restaurant: Restaurant; onRefresh: () => void }) {
+  const items = restaurant.feedbacks || [];
+  return (
+    <div className="max-w-[980px] space-y-6">
+      <div className="bg-white border border-line rounded-2xl p-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
+          <div>
+            <h2 className="font-display text-[1.5rem] text-ink">Customer feedback</h2>
+            <p className="text-[0.86rem] text-ink-muted mt-1">Feedback submitted by customers from your QR page (including item-specific feedback).</p>
+          </div>
+          <button onClick={onRefresh} className="btn btn-outline py-2.5 px-4 text-[0.84rem] shrink-0">Refresh</button>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="text-center py-10 border border-dashed border-line rounded-xl bg-[#f7faf8]">
+            <p className="text-ink font-medium mb-1">No feedback yet</p>
+            <p className="text-[0.86rem] text-ink-muted">When customers send feedback, it will appear here.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {items.map((f) => (
+              <div key={f.id} className="border border-line rounded-xl p-4 bg-[#fafcfb]">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-[0.95rem] text-ink">{f.itemName || "General feedback"}</p>
+                      <span className="text-[0.76rem] text-[#c98a12] bg-[#fdf3e0] border border-[#f1e2bf] px-2 py-0.5 rounded-full">{"?".repeat(Math.max(1, Math.min(5, f.rating || 5)))}{"?".repeat(5 - Math.max(1, Math.min(5, f.rating || 5)))}</span>
+                      {f.table && <span className="text-[0.72rem] text-ink-muted">Table {f.table}</span>}
+                    </div>
+                    {f.message && <p className="text-[0.86rem] text-ink-muted mt-2 leading-relaxed whitespace-pre-wrap">{f.message}</p>}
+                  </div>
+                  <p className="text-[0.72rem] text-ink-muted shrink-0">{new Date(f.createdAt).toLocaleString()}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

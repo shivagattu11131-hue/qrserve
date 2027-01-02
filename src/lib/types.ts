@@ -29,6 +29,16 @@ export type WaiterCall = {
   status: "pending" | "done";
 };
 
+export type Feedback = {
+  id: string;
+  createdAt: string;
+  table: string;
+  itemId: string;
+  itemName: string;
+  rating: number;
+  message: string;
+};
+
 export type RestaurantStatus = "pending" | "approved" | "rejected";
 
 export type PushSubscriptionRecord = {
@@ -56,6 +66,7 @@ export type Restaurant = {
   specials: Special[];
   categories: MenuCategory[];
   calls: WaiterCall[];
+  feedbacks: Feedback[];
   pushSubscriptions?: PushSubscriptionRecord[];
   scanCount: number;
   menuViewCount: number;

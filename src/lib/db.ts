@@ -1,6 +1,6 @@
 ﻿import { promises as fs } from "fs";
 import path from "path";
-import { Restaurant, RestaurantStatus, WaiterCall } from "./types";
+import { Restaurant, RestaurantStatus, WaiterCall, Feedback } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "restaurants.json");
@@ -73,6 +73,7 @@ function seedRestaurant(): Restaurant {
       },
     ],
     calls: [],
+    feedbacks: [],
     pushSubscriptions: [],
   };
 }
@@ -93,6 +94,7 @@ function normalizeRestaurant(r: Restaurant): Restaurant {
     staffPin: typeof r.staffPin === "string" && /^\d{4}$/.test(r.staffPin) ? r.staffPin : "",
     pushSubscriptions: Array.isArray(r.pushSubscriptions) ? r.pushSubscriptions : [],
     calls: Array.isArray(r.calls) ? r.calls : [],
+    feedbacks: Array.isArray((r as Restaurant).feedbacks) ? (r as Restaurant).feedbacks : [],
   };
 }
 
@@ -174,6 +176,7 @@ export async function createRestaurant(input: {
       },
     ],
     calls: [],
+    feedbacks: [],
     pushSubscriptions: [],
   };
   all.push(r);
@@ -241,6 +244,24 @@ export async function incrementMenuView(slug: string) {
     r.menuViewCount = (r.menuViewCount || 0) + 1;
     await writeAll(all);
   }
+}
+
+export async function addFeedback(slug: string, input: { table: string; itemId: string; itemName: string; rating: number; message: string }) {
+  const all = await readAll();
+  const r = all.find((x) => x.slug === slug);
+  if (!r || getRestaurantStatus(r) !== "approved") return null;
+  const feedback: Feedback = {
+    id: uid("fb"),
+    createdAt: new Date().toISOString(),
+    table: (input.table || "").trim().slice(0, 20),
+    itemId: (input.itemId || "").trim().slice(0, 80),
+    itemName: (input.itemName || "").trim().slice(0, 120) || "General",
+    rating: Math.max(1, Math.min(5, Math.round(Number(input.rating) || 5))),
+    message: (input.message || "").trim().slice(0, 500),
+  };
+  r.feedbacks = [feedback, ...(r.feedbacks || [])].slice(0, 100);
+  await writeAll(all);
+  return feedback;
 }
 
 export async function addWaiterCall(slug: string, table: string, note: string) {
