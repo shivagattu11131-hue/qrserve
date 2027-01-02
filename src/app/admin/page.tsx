@@ -19,6 +19,9 @@ type AdminRestaurant = {
   menuItemCount: number;
 };
 
+type DraftItem = { name: string; description: string; price: number; isVeg: boolean; image?: string };
+type DraftCategory = { name: string; items: DraftItem[] };
+
 const KEY_STORAGE = "qrserve_admin_key";
 
 function getSavedAdminKey() {
@@ -41,6 +44,11 @@ export default function AdminPage() {
   const [staffPinInputs, setStaffPinInputs] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
+  const [importFor, setImportFor] = useState<string | null>(null);
+  const [importFiles, setImportFiles] = useState<File[]>([]);
+  const [importDraft, setImportDraft] = useState<DraftCategory[] | null>(null);
+  const [importBusy, setImportBusy] = useState<string | null>(null);
+  const [importMsg, setImportMsg] = useState<{ id: string; ok: boolean; text: string } | null>(null);
 
   const loadRestaurants = useCallback(async (adminKey: string): Promise<boolean> => {
     setLoading(true);
@@ -161,6 +169,52 @@ export default function AdminPage() {
     const text = `${r.name} - ${label} Login\nDashboard URL: ${base}/dashboard?r=${r.slug}\nPIN: ${pinValue}${kind === "staff" ? "\n\nOpen this link, enter the staff PIN, then tap Enable notifications to receive waiter-call alerts on this phone." : ""}`;
     await copyText(`details-${kind}-${r.id}`, text);
   };
+
+  const parseMenuImages = async (r: AdminRestaurant) => {
+    if (importFiles.length === 0) { setImportMsg({ id: r.id, ok: false, text: "Choose one or more menu photos first." }); return; }
+    setImportBusy(r.id + "-parse");
+    setImportMsg(null);
+    try {
+      const fd = new FormData();
+      for (const f of importFiles) fd.append("files", f);
+      fd.append("generateImages", "1");
+      const res = await fetch("/api/admin/parse-menu", { method: "POST", headers: { "x-admin-key": key }, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setImportMsg({ id: r.id, ok: false, text: data.error || "Could not read menu image." }); return; }
+      const cats = Array.isArray(data.categories) ? (data.categories as DraftCategory[]) : [];
+      setImportDraft(cats);
+      const warn = data.imageWarning ? ` (images: ${data.imageWarning})` : "";
+      setImportMsg({ id: r.id, ok: true, text: `Found ${data.categoryCount || cats.length} categories, ${data.itemCount || 0} items. Review then apply.${warn}` });
+    } catch {
+      setImportMsg({ id: r.id, ok: false, text: "Could not read menu image." });
+    } finally { setImportBusy(null); }
+  };
+
+  const applyMenuImport = async (r: AdminRestaurant, mode: "append" | "replace") => {
+    if (!importDraft || importDraft.length === 0) return;
+    setImportBusy(r.id + "-apply-" + mode);
+    setImportMsg(null);
+    try {
+      const res = await fetch("/api/admin/parse-menu", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-key": key },
+        body: JSON.stringify({ restaurantId: r.id, mode, categories: importDraft }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setImportMsg({ id: r.id, ok: false, text: data.error || "Could not apply menu." }); return; }
+      setImportMsg({ id: r.id, ok: true, text: `Menu ${mode === "replace" ? "replaced" : "added"} (${data.itemCount} items).` });
+      setImportDraft(null); setImportFiles([]);
+      await loadRestaurants(key);
+    } catch {
+      setImportMsg({ id: r.id, ok: false, text: "Could not apply menu." });
+    } finally { setImportBusy(null); }
+  };
+
+  const setDraftCatName = (ci: number, name: string) => setImportDraft((prev) => prev ? prev.map((c, i) => i === ci ? { ...c, name } : c) : prev);
+  const setDraftItem = (ci: number, ii: number, patch: Partial<DraftItem>) => setImportDraft((prev) => prev ? prev.map((c, i) => i !== ci ? c : ({ ...c, items: c.items.map((it, j) => j === ii ? { ...it, ...patch } : it) })) : prev);
+  const removeDraftItem = (ci: number, ii: number) => setImportDraft((prev) => prev ? prev.map((c, i) => i !== ci ? c : ({ ...c, items: c.items.filter((_, j) => j !== ii) })) : prev);
+  const removeDraftCat = (ci: number) => setImportDraft((prev) => prev ? prev.filter((_, i) => i !== ci) : prev);
+
 
   const logout = () => {
     clearSavedAdminKey();
@@ -319,6 +373,70 @@ export default function AdminPage() {
                             </button>
                             <span className="text-[0.72rem] text-ink-muted">Staff can only see waiter calls (no menu/settings).</span>
                           </div>
+                        </div>
+
+                        <div className="mt-3 border-t border-line pt-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              onClick={() => { setImportFor(importFor === r.id ? null : r.id); setImportMsg(null); setImportDraft(null); setImportFiles([]); }}
+                              className="btn btn-outline py-1.5 px-3 text-[0.78rem]"
+                            >
+                              {importFor === r.id ? "Close menu import" : "Import menu from photo"}
+                            </button>
+                            <span className="text-[0.72rem] text-ink-muted">Admin only. Upload menu photo ? auto-extract ? review ? apply.</span>
+                          </div>
+                          {importFor === r.id && (
+                            <div className="mt-3 bg-white border border-line rounded-lg p-3 space-y-3">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp,image/gif"
+                                  multiple
+                                  className="text-[0.8rem] text-ink-muted"
+                                  onChange={(e) => setImportFiles(Array.from(e.target.files || []))}
+                                />
+                                <button onClick={() => parseMenuImages(r)} disabled={importBusy === r.id + "-parse"} className="btn btn-primary py-2 px-3 text-[0.78rem] disabled:opacity-60">
+                                  {importBusy === r.id + "-parse" ? "Reading menu..." : "Extract menu"}
+                                </button>
+                              </div>
+                              <p className="text-[0.72rem] text-ink-muted">Uses server <code>OPENAI_API_KEY</code> vision model. Review before applying; admin can edit names/prices.</p>
+                              {importMsg && importMsg.id === r.id && (
+                                <p className={`text-[0.8rem] ${importMsg.ok ? "text-brand" : "text-[#b83d2e]"}`}>{importMsg.text}</p>
+                              )}
+                              {importDraft && (
+                                <div className="space-y-3">
+                                  <div className="flex flex-wrap gap-2">
+                                    <button onClick={() => applyMenuImport(r, "append")} disabled={!!importBusy} className="btn btn-primary py-2 px-3 text-[0.78rem] disabled:opacity-60">{importBusy === r.id + "-apply-append" ? "Applying..." : "Append to menu"}</button>
+                                    <button onClick={() => applyMenuImport(r, "replace")} disabled={!!importBusy} className="btn btn-outline py-2 px-3 text-[0.78rem] text-[#b83d2e] disabled:opacity-60">{importBusy === r.id + "-apply-replace" ? "Replacing..." : "Replace menu"}</button>
+                                  </div>
+                                  <div className="max-h-[420px] overflow-auto space-y-3 pr-1">
+                                    {importDraft.map((cat, ci) => (
+                                      <div key={ci} className="border border-line rounded-lg p-3 bg-[#fbfcfb]">
+                                        <div className="flex items-center gap-2 mb-2">
+                                          <input className="input py-1.5 px-2 text-[0.84rem] font-semibold" value={cat.name} onChange={(e) => setDraftCatName(ci, e.target.value)} placeholder="Category name" />
+                                          <button onClick={() => removeDraftCat(ci)} className="text-[0.74rem] text-[#b83d2e] hover:underline shrink-0">Remove</button>
+                                        </div>
+                                        <div className="space-y-2">
+                                          {cat.items.map((it, ii) => (
+                                            <div key={ii} className="grid grid-cols-1 sm:grid-cols-[1fr_90px_90px_70px] gap-2 items-center">
+                                              <input className="input py-1.5 px-2 text-[0.8rem]" value={it.name} onChange={(e) => setDraftItem(ci, ii, { name: e.target.value })} placeholder="Item name" />
+                                              <input className="input py-1.5 px-2 text-[0.8rem]" value={String(it.price ?? "")} onChange={(e) => setDraftItem(ci, ii, { price: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })} placeholder="Price" inputMode="numeric" />
+                                              <select className="input py-1.5 px-2 text-[0.8rem]" value={it.isVeg ? "veg" : "nonveg"} onChange={(e) => setDraftItem(ci, ii, { isVeg: e.target.value === "veg" })}>
+                                                <option value="veg">Veg</option>
+                                                <option value="nonveg">Non-veg</option>
+                                              </select>
+                                              <button onClick={() => removeDraftItem(ci, ii)} className="text-[0.74rem] text-[#b83d2e] hover:underline text-left sm:text-center">Remove</button>
+                                            </div>
+                                          ))}
+                                          {cat.items.length === 0 && <p className="text-[0.75rem] text-ink-muted">No items.</p>}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
