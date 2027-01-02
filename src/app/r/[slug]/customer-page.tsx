@@ -309,9 +309,7 @@ function MenuCategoryBlock({ category }: { category: MenuCategory }) {
         <div key={item.id} className={`bg-white border border-line rounded-2xl p-4 flex gap-4 ${!item.available ? "opacity-60" : ""}`}>
           <div className="flex-1 min-w-0">
             <div className="flex items-start gap-2 mb-1">
-              <span className={`mt-1 inline-block w-3.5 h-3.5 rounded-[3px] border ${item.isVeg ? "border-green-600" : "border-[#b83d2e]"} flex items-center justify-center shrink-0`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? "bg-green-600" : "bg-[#b83d2e]"}`} />
-              </span>
+              <span className={`mt-1.5 inline-block w-3 h-3 rounded-full shrink-0 ${item.isVeg ? "bg-green-600" : "bg-[#c0392b]"}`} title={item.isVeg ? "Veg" : "Non-veg"} aria-label={item.isVeg ? "Veg" : "Non-veg"} />
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-[0.98rem] text-ink leading-snug">{item.name}</h3>

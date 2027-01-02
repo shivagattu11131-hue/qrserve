@@ -230,12 +230,13 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (stage !== "ready" || !restaurant) return;
+    if (tab !== "calls") return;
     const ms = role === "staff" ? 8000 : 12000;
     const t = setInterval(() => { refresh().catch(() => {}); }, ms);
     const onVis = () => { if (document.visibilityState === "visible") refresh().catch(() => {}); };
     document.addEventListener("visibilitychange", onVis);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
-  }, [stage, restaurant, role, refresh]);
+  }, [stage, restaurant, role, refresh, tab]);
 
   const savePatch = async (patch: Partial<Restaurant>, quiet = false) => {
     if (!restaurant) return;
@@ -696,6 +697,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
   const [categories, setCategories] = useState<MenuCategory[]>(restaurant.categories);
   const [newCatName, setNewCatName] = useState("");
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const dirtyRef = useRef(false);
 
   const uploadImage = async (catId: string, itemId: string, rawFile: File) => {
     setUploadingId(itemId);
@@ -718,11 +720,9 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
       setUploadingId(null);
     }
   };
-  const [lastSynced, setLastSynced] = useState(restaurant.categories);
-  if (restaurant.categories !== lastSynced) {
-    setLastSynced(restaurant.categories);
-    setCategories(restaurant.categories);
-  }
+  useEffect(() => {
+    if (!dirtyRef.current) setCategories(restaurant.categories);
+  }, [restaurant.categories]);
 
   const persist = async (next: MenuCategory[]) => {
     setSaving(true);
@@ -731,6 +731,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
       const res = await fetch("/api/restaurants", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: restaurant.id, pin, patch: { categories: next } }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
+      dirtyRef.current = false;
       onSaved(data.restaurant);
       setCategories(data.restaurant.categories);
       setNotice("Menu saved.");
@@ -758,12 +759,11 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
   const deleteCategory = (id: string) => {
     const next = categories.filter((c) => c.id !== id);
     setCategories(next);
-    persist(next);
+    void persist(next);
   };
 
   const addItem = (catId: string) => {
-    const next = categories.map((c) => c.id === catId ? { ...c, items: [...c.items, { id: makeLocalId("i"), name: "", description: "", price: 0, image: "", available: true, isVeg: true }] } : c);
-    setCategories(next);
+    setCategories((prev) => prev.map((c) => c.id === catId ? { ...c, items: [...c.items, { id: makeLocalId("i"), name: "", description: "", price: 0, image: "", available: true, isVeg: true }] } : c));
   };
 
   const updateItem = (catId: string, itemId: string, patch: Partial<MenuItem>) => {
@@ -771,8 +771,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
   };
 
   const deleteItem = (catId: string, itemId: string) => {
-    const next = categories.map((c) => c.id === catId ? { ...c, items: c.items.filter((i) => i.id !== itemId) } : c);
-    setCategories(next);
+    setCategories((prev) => prev.map((c) => c.id === catId ? { ...c, items: c.items.filter((i) => i.id !== itemId) } : c));
   };
 
   return (
@@ -863,10 +862,12 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
                 <div className="md:col-span-2 flex flex-col gap-3">
                   <label className="label">Options</label>
                   <label className="inline-flex items-center gap-2 text-[0.84rem] text-ink-muted">
-                    <input type="checkbox" checked={item.isVeg} onChange={(e) => updateItem(cat.id, item.id, { isVeg: e.target.checked })} className="accent-brand" /> Veg
+                    <input type="checkbox" checked={item.isVeg} onChange={(e) => updateItem(cat.id, item.id, { isVeg: e.target.checked })} className="accent-green-600 w-4 h-4" />
+                    <span className={`inline-block w-2.5 h-2.5 rounded-full ${item.isVeg ? "bg-green-600" : "bg-[#c0392b]"}`} />
+                    Veg
                   </label>
                   <label className="inline-flex items-center gap-2 text-[0.84rem] text-ink-muted">
-                    <input type="checkbox" checked={item.available} onChange={(e) => updateItem(cat.id, item.id, { available: e.target.checked })} className="accent-brand" /> Available
+                    <input type="checkbox" checked={item.available} onChange={(e) => updateItem(cat.id, item.id, { available: e.target.checked })} className="accent-brand w-4 h-4" /> Available
                   </label>
                   <button onClick={() => deleteItem(cat.id, item.id)} className="text-[0.8rem] text-[#b85a4a] hover:underline text-left py-2 -my-1">Remove</button>
                 </div>
