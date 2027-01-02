@@ -79,7 +79,7 @@ export default function Home() {
               </div>
               <p className="animate-fade-up stagger-5 mt-6 text-sm text-ink-muted flex items-center gap-2">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#4a9b6d]" />
-                ₹699/month · ₹1,999 one-time setup · No payment gateway needed
+                ₹799/month · ₹1,000 one-time setup · No payment gateway needed
               </p>
             </div>
 
@@ -192,10 +192,10 @@ export default function Home() {
               <div className="bg-white border border-line rounded-2xl p-8 shadow-[0_12px_30px_-18px_rgba(26,46,37,0.18)]">
                 <p className="text-[0.78rem] font-semibold tracking-[0.1em] uppercase text-ink-muted mb-3">Monthly</p>
                 <div className="flex items-baseline gap-1 mb-1">
-                  <span className="font-display text-[3rem] text-ink leading-none">?799</span>
+                  <span className="font-display text-[3rem] text-ink leading-none">₹799</span>
                   <span className="text-ink-muted">/month</span>
                 </div>
-                <p className="text-[0.88rem] text-ink-muted mb-7">+ ?1,000 one-time setup (includes acrylic QR stand)</p>
+                <p className="text-[0.88rem] text-ink-muted mb-7">+ ₹1,000 one-time setup (includes acrylic QR stand)</p>
                 <ul className="space-y-3 mb-8">
                   {["Digital menu with photos & prices", "Google review link", "Direct UPI payment button", "Call waiter & today's specials", "Menu editing dashboard", "Table-wise QR codes", "Basic scan analytics"].map((x) => (
                     <li key={x} className="flex items-start gap-3 text-[0.9rem] text-ink-muted"><span className="mt-0.5 text-brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>{x}</span></li>
