@@ -59,7 +59,7 @@ export default function Home() {
       <main>
         <section className="relative overflow-hidden border-b border-line bg-[linear-gradient(180deg,#f5fbf8_0%,#eef7f2_55%,#fbfdfc_100%)]">
           <div className="absolute -top-24 -right-24 w-[520px] h-[520px] rounded-full bg-[#d7ece3] blur-3xl opacity-70 pointer-events-none" />
-          <div className="absolute -bottom-32 -left-16 w-[420px] h-[420px] rounded-full bg-[#f4e9dc] blur-3xl opacity-70 pointer-events-none" />
+          <div className="absolute -bottom-32 -left-16 w-[420px] h-[420px] rounded-full bg-[#d7ece3] blur-3xl opacity-70 pointer-events-none" />
           <div className="container-page relative py-16 md:py-24 grid grid-cols-1 gap-10 md:gap-12">
             <div>
               <p className="animate-fade-up stagger-1 inline-flex items-center gap-2 text-[0.8rem] font-semibold tracking-[0.12em] uppercase text-brand mb-6">
@@ -88,7 +88,7 @@ export default function Home() {
               <div className="relative bg-white rounded-[28px] border border-line shadow-[0_20px_60px_-20px_rgba(26,46,37,0.18)] p-7 sm:p-8">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-full bg-[#f4e9dc] flex items-center justify-center text-accent font-display text-lg">A</div>
+                    <div className="w-11 h-11 rounded-full bg-brand-pale flex items-center justify-center text-brand font-display text-lg">A</div>
                     <div>
                       <p className="font-semibold text-[0.95rem] text-ink leading-tight">ABC Restaurant</p>
                       <p className="text-[0.75rem] text-ink-muted mt-0.5">Indiranagar, Bengaluru</p>
@@ -106,7 +106,7 @@ export default function Home() {
                     { icon: "🔔", title: "Call Waiter", sub: "Request assistance at your table", accent: "bg-[#f3fbf7]" },
                   ].map((item) => (
                     <div key={item.title} className={`flex items-center gap-4 p-3.5 rounded-xl ${item.accent} border border-[#eee8df]`}>
-                      <span className="text-[1.3rem] w-9 h-9 flex items-center justify-center bg-white rounded-lg border border-[#efe9df]" aria-hidden="true">{item.icon}</span>
+                      <span className="text-[1.3rem] w-9 h-9 flex items-center justify-center bg-white rounded-lg border border-line" aria-hidden="true">{item.icon}</span>
                       <div className="min-w-0">
                         <p className="font-semibold text-[0.88rem] text-ink leading-tight">{item.title}</p>
                         <p className="text-[0.72rem] text-ink-muted mt-0.5 truncate">{item.sub}</p>

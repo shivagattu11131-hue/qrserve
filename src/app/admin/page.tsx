@@ -256,20 +256,20 @@ export default function AdminPage() {
                             <span className="text-[0.76rem] font-semibold text-ink w-[150px] shrink-0">Share URL (for owner):</span>
                             <span className="font-mono text-[0.78rem] text-ink bg-white border border-line rounded px-2 py-1 break-all flex-1">{dashUrl}</span>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <button onClick={() => copyText(`dash-${r.id}`, dashUrl)} className="btn btn-primary py-1 px-2.5 text-[0.75rem]">
+                              <button onClick={() => copyText(`dash-${r.id}`, dashUrl)} className="btn btn-primary py-1.5 px-2.5 text-[0.75rem]">
                                 {copiedId === `dash-${r.id}` ? "Copied!" : "Copy URL"}
                               </button>
-                              <a href={dashUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost py-1 px-2 text-[0.75rem]">Open</a>
+                              <a href={dashUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost py-1.5 px-2 text-[0.75rem]">Open</a>
                             </div>
                           </div>
                           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                             <span className="text-[0.76rem] font-semibold text-ink w-[150px] shrink-0">Public menu URL:</span>
                             <span className="font-mono text-[0.78rem] text-ink-muted bg-white border border-line rounded px-2 py-1 break-all flex-1">{publicUrl}</span>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <button onClick={() => copyText(`pub-${r.id}`, publicUrl)} className="btn btn-outline py-1 px-2.5 text-[0.75rem]">
+                              <button onClick={() => copyText(`pub-${r.id}`, publicUrl)} className="btn btn-outline py-1.5 px-2.5 text-[0.75rem]">
                                 {copiedId === `pub-${r.id}` ? "Copied!" : "Copy"}
                               </button>
-                              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost py-1 px-2 text-[0.75rem]">Open</a>
+                              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost py-1.5 px-2 text-[0.75rem]">Open</a>
                             </div>
                           </div>
                         </div>

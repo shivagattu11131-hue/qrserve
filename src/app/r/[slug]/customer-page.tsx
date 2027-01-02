@@ -66,14 +66,14 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
   };
 
   const header = (
-    <div className="bg-white/95 backdrop-blur border-b border-[#eae3d9] sticky top-0 z-30">
+    <div className="bg-white/95 backdrop-blur border-b border-line sticky top-0 z-30">
       <div className="max-w-[720px] mx-auto px-5 py-4 flex items-center gap-3">
         {view !== "home" ? (
-          <button onClick={() => { setView("home"); setCallStatus("idle"); }} className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-ink-muted hover:bg-[#f6f2ea] hover:text-ink transition-colors" aria-label="Back">
+          <button onClick={() => { setView("home"); setCallStatus("idle"); }} className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-ink-muted hover:bg-paper-warm hover:text-ink transition-colors" aria-label="Back">
             <IconBack />
           </button>
         ) : (
-          <div className="w-10 h-10 rounded-full bg-[#f4e9dc] flex items-center justify-center text-accent font-display text-[1.1rem] shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-pale flex items-center justify-center text-brand font-display text-[1.1rem] shrink-0">
             {r.name.charAt(0).toUpperCase()}
           </div>
         )}
@@ -104,15 +104,15 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
             {r.specials.length > 0 && (
               <div className="mb-6">
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-[0.72rem] font-semibold tracking-[0.12em] uppercase text-[#a0612f]">Today&apos;s specials</span>
-                  <span className="h-px flex-1 bg-[#eadfce]" />
+                  <span className="text-[0.72rem] font-semibold tracking-[0.12em] uppercase text-brand">Today&apos;s specials</span>
+                  <span className="h-px flex-1 bg-line" />
                 </div>
                 <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
                   {r.specials.map((s) => (
-                    <div key={s.id} className="min-w-[240px] bg-[#f7f6ff] border border-[#ecdcc8] rounded-xl p-4 shrink-0">
+                    <div key={s.id} className="min-w-[240px] bg-brand-pale/50 border border-line rounded-xl p-4 shrink-0">
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-semibold text-[0.92rem] text-ink leading-snug">{s.name}</p>
-                        <p className="font-semibold text-[0.9rem] text-[#a0612f] whitespace-nowrap">{formatInr(s.price)}</p>
+                        <p className="font-semibold text-[0.9rem] text-brand whitespace-nowrap">{formatInr(s.price)}</p>
                       </div>
                       {s.description && <p className="text-[0.78rem] text-ink-muted mt-1.5 leading-relaxed">{s.description}</p>}
                     </div>
@@ -123,7 +123,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
 
             <div className="space-y-3">
               <button onClick={openMenu} className="w-full text-left bg-white border border-line rounded-2xl p-4 flex items-center gap-4 hover:border-[#cfdad3] hover:shadow-[0_4px_16px_-8px_rgba(26,46,37,0.12)] transition-all group">
-                <span className="w-12 h-12 rounded-xl bg-[#f3eee6] text-[#6a5a3a] flex items-center justify-center shrink-0"><IconMenu /></span>
+                <span className="w-12 h-12 rounded-xl bg-brand-pale text-brand flex items-center justify-center shrink-0"><IconMenu /></span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-[1rem] text-ink">View Digital Menu</p>
                   <p className="text-[0.78rem] text-ink-muted mt-0.5">Browse dishes, prices &amp; today&apos;s specials</p>
@@ -132,7 +132,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
               </button>
 
               <a href={r.googleReviewUrl || "#"} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (!r.googleReviewUrl) e.preventDefault(); }} className={`w-full text-left bg-white border border-line rounded-2xl p-4 flex items-center gap-4 hover:border-[#cfdad3] hover:shadow-[0_4px_16px_-8px_rgba(26,46,37,0.12)] transition-all group ${!r.googleReviewUrl ? "opacity-60 cursor-not-allowed" : ""}`}>
-                <span className="w-12 h-12 rounded-xl bg-[#fbf3e3] text-[#6a7fe6] flex items-center justify-center shrink-0"><IconStar /></span>
+                <span className="w-12 h-12 rounded-xl bg-[#fdf3e0] text-[#c98a12] flex items-center justify-center shrink-0"><IconStar /></span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-[1rem] text-ink">Rate Us on Google</p>
                   <p className="text-[0.78rem] text-ink-muted mt-0.5">{r.googleReviewUrl ? "Love your visit? A quick review helps us a lot" : "Google review link not added yet"}</p>
@@ -151,7 +151,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
 
               {r.callWaiterEnabled && (
                 <button onClick={() => { setView("call"); setCallStatus("idle"); }} className="w-full text-left bg-white border border-line rounded-2xl p-4 flex items-center gap-4 hover:border-[#cfdad3] hover:shadow-[0_4px_16px_-8px_rgba(26,46,37,0.12)] transition-all group">
-                  <span className="w-12 h-12 rounded-xl bg-[#f6f1eb] text-[#7a6a58] flex items-center justify-center shrink-0"><IconBell /></span>
+                  <span className="w-12 h-12 rounded-xl bg-brand-pale text-brand flex items-center justify-center shrink-0"><IconBell /></span>
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-[1rem] text-ink">Call Waiter</p>
                     <p className="text-[0.78rem] text-ink-muted mt-0.5">Need help? We&apos;ll let the staff know</p>
@@ -182,8 +182,8 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
             </div>
 
             {r.specials.length > 0 && (
-              <div className="mb-6 bg-[#f7f6ff] border border-[#ecdcc8] rounded-2xl p-5">
-                <p className="text-[0.72rem] font-semibold tracking-[0.12em] uppercase text-[#a0612f] mb-3">Today&apos;s specials</p>
+              <div className="mb-6 bg-brand-pale/50 border border-line rounded-2xl p-5">
+                <p className="text-[0.72rem] font-semibold tracking-[0.12em] uppercase text-brand mb-3">Today&apos;s specials</p>
                 <div className="space-y-3">
                   {r.specials.map((s) => (
                     <div key={s.id} className="flex items-start justify-between gap-4">
@@ -191,7 +191,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
                         <p className="font-medium text-[0.94rem] text-ink">{s.name}</p>
                         {s.description && <p className="text-[0.78rem] text-ink-muted mt-0.5">{s.description}</p>}
                       </div>
-                      <p className="font-semibold text-[#a0612f] whitespace-nowrap">{formatInr(s.price)}</p>
+                      <p className="font-semibold text-brand whitespace-nowrap">{formatInr(s.price)}</p>
                     </div>
                   ))}
                 </div>
@@ -200,7 +200,7 @@ export function CustomerPage({ restaurant: r, table, source }: Props) {
 
             <div className="flex gap-2 overflow-x-auto pb-2 mb-5 -mx-1 px-1">
               {r.categories.map((c) => (
-                <button key={c.id} onClick={() => setActiveCat(c.id)} className={`px-4 py-2 rounded-full text-[0.82rem] font-semibold whitespace-nowrap transition-colors border ${activeCat === c.id ? "bg-brand text-white border-brand" : "bg-white text-ink-muted border-line hover:border-[#cfc8bc]"}`}>
+                <button key={c.id} onClick={() => setActiveCat(c.id)} className={`px-4 py-2 rounded-full text-[0.82rem] font-semibold whitespace-nowrap transition-colors border ${activeCat === c.id ? "bg-brand text-white border-brand" : "bg-white text-ink-muted border-line hover:border-brand/40"}`}>
                   {c.name}
                 </button>
               ))}
@@ -313,7 +313,7 @@ function MenuCategoryBlock({ category }: { category: MenuCategory }) {
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-[0.98rem] text-ink leading-snug">{item.name}</h3>
-                  {!item.available && <span className="text-[0.65rem] font-semibold tracking-wide uppercase bg-[#f6f1eb] text-[#8a7a68] px-2 py-0.5 rounded-full">Unavailable</span>}
+                  {!item.available && <span className="text-[0.65rem] font-semibold tracking-wide uppercase bg-[#eef3f0] text-ink-muted px-2 py-0.5 rounded-full">Unavailable</span>}
                 </div>
                 {item.description && <p className="text-[0.8rem] text-ink-muted mt-1 leading-relaxed">{item.description}</p>}
                 <p className="mt-2.5 font-semibold text-[0.95rem] text-ink">{formatInr(item.price)}</p>
@@ -321,7 +321,7 @@ function MenuCategoryBlock({ category }: { category: MenuCategory }) {
             </div>
           </div>
           {item.image && (
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-[#f3eee7] shrink-0 border border-[#efe9df]">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-paper-warm shrink-0 border border-line">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.image} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
             </div>

@@ -14,7 +14,6 @@ export default function RegisterPage() {
     upiName: "",
     ownerPin: "",
   });
-  const [tableCount, setTableCount] = useState("10");
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   const [error, setError] = useState("");
   const [submittedSlug, setSubmittedSlug] = useState("");
@@ -94,7 +93,7 @@ export default function RegisterPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-10 p-5 bg-[#f3ede3] rounded-xl border border-[#e8dfd0]">
+            <div className="mt-10 p-5 bg-paper-warm rounded-xl border border-line">
               <p className="text-[0.85rem] text-ink-muted leading-relaxed"><span className="font-medium text-ink">Simple pricing:</span> ₹1,999 one-time setup + ₹699/month. Includes QR stands for your tables.</p>
             </div>
           </div>
@@ -141,13 +140,6 @@ export default function RegisterPage() {
                 <label className="label" htmlFor="gReview">Google review link</label>
                 <input id="gReview" className="input" placeholder="https://g.page/r/..." value={form.googleReviewUrl} onChange={(e) => onChange("googleReviewUrl", e.target.value)} />
                 <p className="text-[0.74rem] text-ink-muted mt-1.5">Paste your Google &quot;Ask for reviews&quot; link. You can add this later.</p>
-              </div>
-
-              <div className="my-6 border-t border-line" />
-              <div className="field">
-                <label className="label" htmlFor="tableCount">Number of tables</label>
-                <input id="tableCount" className="input max-w-[200px]" type="number" min={1} max={200} value={tableCount} onChange={(e) => setTableCount(e.target.value)} />
-                <p className="text-[0.74rem] text-ink-muted mt-1.5">We&apos;ll prepare a separate QR code for each table.</p>
               </div>
 
               {error && <p className="text-[0.88rem] text-[#b83d2e] mb-4 bg-[#fbeae8] border border-[#f2d4d1] rounded-lg px-4 py-3">{error}</p>}

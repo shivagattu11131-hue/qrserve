@@ -300,9 +300,9 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {adminKey && <Link href="/admin" className="btn btn-ghost text-[0.84rem] hidden sm:inline-flex">Approvals</Link>}
-            <a href={`/r/${restaurant.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem]">View live page</a>
-            <button onClick={logout} className="btn btn-ghost text-[0.84rem]">Log out</button>
+            {adminKey && <Link href="/admin" className="btn btn-ghost text-[0.84rem] hidden sm:inline-flex shrink-0 whitespace-nowrap">Approvals</Link>}
+            <a href={`/r/${restaurant.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem] shrink-0 whitespace-nowrap">View live page</a>
+            <button onClick={logout} className="btn btn-ghost text-[0.84rem] shrink-0 whitespace-nowrap">Log out</button>
           </div>
         </div>
       </header>
@@ -366,7 +366,7 @@ function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, initialTableCount, o
   return (
     <div className="space-y-6">
     <div className="grid lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-7 space-y-6">
+      <div className="lg:col-span-7 min-w-0 space-y-6">
         <div className="grid sm:grid-cols-3 gap-4">
           {[
             { label: "QR scans", value: r.scanCount || 0, note: "Total scans tracked" },
@@ -390,15 +390,15 @@ function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, initialTableCount, o
             <button onClick={onRefresh} className="btn btn-ghost text-[0.82rem]">Refresh</button>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-            <div className="flex-1 bg-[#f7f4ef] border border-line rounded-lg px-4 py-3 text-[0.86rem] text-ink-muted font-mono break-all">{publicUrl}</div>
+            <div className="flex-1 bg-paper-warm border border-line rounded-lg px-4 py-3 text-[0.86rem] text-ink-muted font-mono break-all">{publicUrl}</div>
             <button onClick={copyLink} className="btn btn-outline py-2.5 px-4 text-[0.84rem]">Copy link</button>
           </div>
           <div className="mt-5 grid sm:grid-cols-2 gap-3 text-[0.86rem]">
-            <div className="p-4 rounded-xl bg-[#f7faf8] border border-[#efe9df]">
+            <div className="p-4 rounded-xl bg-[#f7faf8] border border-line">
               <p className="text-ink-muted text-[0.75rem] uppercase tracking-wide font-semibold mb-1">UPI ID</p>
               <p className="text-ink font-mono">{r.upiId || <span className="text-[#b83d2e] font-sans">Not set</span>}</p>
             </div>
-            <div className="p-4 rounded-xl bg-[#f7faf8] border border-[#efe9df]">
+            <div className="p-4 rounded-xl bg-[#f7faf8] border border-line">
               <p className="text-ink-muted text-[0.75rem] uppercase tracking-wide font-semibold mb-1">Google review link</p>
               <p className="text-ink truncate">{r.googleReviewUrl ? <a href={r.googleReviewUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">{r.googleReviewUrl}</a> : <span className="text-[#b07a2e]">Not set</span>}</p>
             </div>
@@ -417,34 +417,34 @@ function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, initialTableCount, o
               { ok: r.specials.length > 0, label: "Add a today's special (optional)" },
             ].map((item) => (
               <div key={item.label} className="flex items-center gap-3 text-[0.9rem]">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${item.ok ? "bg-brand-pale text-brand" : "bg-[#f3eee7] text-[#b8b1a6]"}`}>
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${item.ok ? "bg-brand-pale text-brand" : "bg-[#e8f1ec] text-ink-muted/50"}`}>
                   {item.ok ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg> : <span className="w-1.5 h-1.5 rounded-full bg-[#cfc6b8]" />}
                 </span>
-                <span className={item.ok ? "text-ink-muted line-through decoration-[#d6cdc0]" : "text-ink"}>{item.label}</span>
+                <span className={item.ok ? "text-ink-muted line-through decoration-line" : "text-ink"}>{item.label}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="lg:col-span-5">
-        <div className="bg-white border border-line rounded-2xl p-6 sticky top-[92px]">
+      <div className="lg:col-span-5 min-w-0">
+        <div className="bg-white border border-line rounded-2xl p-4 sm:p-6 sticky top-[92px]">
           <h2 className="font-display text-[1.4rem] text-ink mb-1">Main / counter QR</h2>
           <p className="text-[0.85rem] text-ink-muted mb-5">A general QR for your counter or window. For individual tables, download table QRs below.</p>
-          <div className="bg-[#f6fbf9] border border-line rounded-2xl p-6 flex flex-col items-center">
-            <div className="bg-white p-4 rounded-xl border border-[#ece5da] shadow-sm">
+          <div className="bg-[#f6fbf9] border border-line rounded-2xl p-4 sm:p-6 flex flex-col items-center">
+            <div className="bg-white p-3 sm:p-4 rounded-xl border border-line shadow-sm w-full max-w-[244px]">
               {qrDataUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={qrDataUrl} alt={`QR code for ${r.name}`} className="w-[220px] h-[220px]" />
+                <img src={qrDataUrl} alt={`QR code for ${r.name}`} className="w-full aspect-square h-auto block" />
               ) : (
-                <div className="w-[220px] h-[220px] bg-[#f3eee7] rounded-lg animate-pulse" />
+                <div className="w-full aspect-square bg-paper-warm rounded-lg animate-pulse" />
               )}
             </div>
             <p className="font-display text-[1.35rem] text-ink mt-5">{r.name}</p>
             <p className="text-[0.75rem] text-ink-muted mt-1">Scan to view menu, reviews &amp; pay</p>
             <div className="mt-5 flex gap-3 w-full">
-              <button onClick={downloadQr} disabled={!qrDataUrl} className="btn btn-primary flex-1 py-2.5 text-[0.88rem] disabled:opacity-60">Download QR</button>
-              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline flex-1 py-2.5 text-[0.88rem]">Open page</a>
+              <button onClick={downloadQr} disabled={!qrDataUrl} className="btn btn-primary flex-1 min-w-0 py-2.5 px-3 text-[0.86rem] disabled:opacity-60">Download QR</button>
+              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline flex-1 min-w-0 py-2.5 px-3 text-[0.86rem]">Open page</a>
             </div>
           </div>
         </div>
@@ -513,13 +513,13 @@ function TableQrs({ slug, name, baseUrl, initialCount }: { slug: string; name: s
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {Array.from({ length: count }, (_, idx) => idx + 1).map((t) => (
-          <div key={t} className="border border-line rounded-xl p-4 flex flex-col items-center bg-[#fafcfb]">
-            <div className="bg-white p-2.5 rounded-lg border border-[#ece5da]">
+          <div key={t} className="border border-line rounded-xl p-4 flex flex-col items-center bg-[#fafcfb] min-w-0">
+            <div className="bg-white p-2.5 rounded-lg border border-line w-full max-w-[172px]">
               {qrs[t] ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={qrs[t]} alt={`QR code for Table ${t} at ${name}`} className="w-[150px] h-[150px]" />
+                <img src={qrs[t]} alt={`QR code for Table ${t} at ${name}`} className="w-full aspect-square h-auto block" />
               ) : (
-                <div className="w-[150px] h-[150px] bg-[#f3eee7] rounded animate-pulse" />
+                <div className="w-full aspect-square bg-paper-warm rounded animate-pulse" />
               )}
             </div>
             <p className="font-display text-[1.25rem] text-ink mt-3">Table {t}</p>
@@ -620,7 +620,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
         <div key={cat.id} className="bg-white border border-line rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-line bg-[#f7faf8] flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
             <div className="flex items-center gap-3 flex-1">
-              <input className="font-display text-[1.35rem] text-ink bg-transparent border-b border-transparent hover:border-[#d8d1c6] focus:border-brand outline-none w-full max-w-[360px] py-1" value={cat.name} onChange={(e) => renameCategory(cat.id, e.target.value)} />
+              <input className="font-display text-[1.35rem] text-ink bg-transparent border-b border-transparent hover:border-brand/40 focus:border-brand outline-none w-full max-w-[360px] py-1" value={cat.name} onChange={(e) => renameCategory(cat.id, e.target.value)} />
               <span className="text-[0.75rem] text-ink-muted whitespace-nowrap">{cat.items.length} items</span>
             </div>
             <div className="flex items-center gap-2">
@@ -658,7 +658,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
                   <label className="inline-flex items-center gap-2 text-[0.84rem] text-ink-muted">
                     <input type="checkbox" checked={item.available} onChange={(e) => updateItem(cat.id, item.id, { available: e.target.checked })} className="accent-brand" /> Available
                   </label>
-                  <button onClick={() => deleteItem(cat.id, item.id)} className="text-[0.8rem] text-[#b85a4a] hover:underline text-left mt-1">Remove</button>
+                  <button onClick={() => deleteItem(cat.id, item.id)} className="text-[0.8rem] text-[#b85a4a] hover:underline text-left py-2 -my-1">Remove</button>
                 </div>
               </div>
             ))}
@@ -698,7 +698,7 @@ function SpecialsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
         </div>
 
         {specials.length === 0 && (
-          <div className="text-center py-10 border border-dashed border-[#ddd5c9] rounded-xl bg-[#f7faf8]">
+          <div className="text-center py-10 border border-dashed border-line rounded-xl bg-[#f7faf8]">
             <p className="text-ink font-medium mb-1">No specials right now</p>
             <p className="text-[0.86rem] text-ink-muted mb-4">Add a special to draw attention to something you want to sell today.</p>
             <button onClick={add} className="btn btn-primary py-2.5 px-4 text-[0.84rem]">Add a special</button>
@@ -708,20 +708,20 @@ function SpecialsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
         <div className="space-y-4">
           {specials.map((s) => (
             <div key={s.id} className="grid sm:grid-cols-12 gap-4 items-start border border-line rounded-xl p-4 bg-[#f7faf8]">
-              <div className="sm:col-span-4">
+              <div className="sm:col-span-3 min-w-0">
                 <label className="label">Name</label>
                 <input className="input" value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} placeholder="Dish name" />
               </div>
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 min-w-0">
                 <label className="label">Price (₹)</label>
                 <input className="input" type="number" min="0" value={s.price} onChange={(e) => update(s.id, { price: Number(e.target.value) })} />
               </div>
-              <div className="sm:col-span-5">
+              <div className="sm:col-span-5 min-w-0">
                 <label className="label">Description</label>
                 <input className="input" value={s.description} onChange={(e) => update(s.id, { description: e.target.value })} placeholder="Short description" />
               </div>
-              <div className="sm:col-span-1 flex sm:justify-end pt-6">
-                <button onClick={() => remove(s.id)} className="text-[0.82rem] text-[#b85a4a] hover:underline">Remove</button>
+              <div className="sm:col-span-2 flex sm:justify-end pt-6">
+                <button onClick={() => remove(s.id)} className="text-[0.82rem] text-[#b85a4a] hover:underline py-1.5 px-2">Remove</button>
               </div>
             </div>
           ))}
@@ -762,7 +762,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
         </div>
 
         {restaurant.calls.length === 0 && (
-          <div className="text-center py-10 border border-dashed border-[#ddd5c9] rounded-xl bg-[#f7faf8]">
+          <div className="text-center py-10 border border-dashed border-line rounded-xl bg-[#f7faf8]">
             <p className="text-ink font-medium mb-1">No calls yet</p>
             <p className="text-[0.86rem] text-ink-muted">When customers request assistance, you&apos;ll see it here.</p>
           </div>
@@ -770,10 +770,10 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
 
         {pending.length > 0 && (
           <div className="mb-6">
-            <p className="text-[0.74rem] font-semibold tracking-[0.1em] uppercase text-[#a0612f] mb-3">Pending</p>
+            <p className="text-[0.74rem] font-semibold tracking-[0.1em] uppercase text-[#9a6410] mb-3">Pending</p>
             <div className="space-y-3">
               {pending.map((c) => (
-                <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7f6ff] border border-[#ecdcc8]">
+                <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#fdf8ee] border border-[#f1e2bf]">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-semibold text-ink">Table {c.table || "—"}</p>
@@ -793,7 +793,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
             <p className="text-[0.74rem] font-semibold tracking-[0.1em] uppercase text-ink-muted mb-3">Resolved</p>
             <div className="space-y-2">
               {done.slice(0, 10).map((c) => (
-                <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7faf8] border border-[#efe9df]">
+                <div key={c.id} className="flex items-start justify-between gap-4 p-4 rounded-xl bg-[#f7faf8] border border-line">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-medium text-ink-muted">Table {c.table || "—"}</p>
