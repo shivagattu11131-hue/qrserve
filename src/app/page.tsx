@@ -22,6 +22,10 @@ function IconStar() {
     </svg>
   );
 }
+function IconFeedback() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>;
+}
+
 function IconRupee() {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -104,6 +108,7 @@ export default function Home() {
                     { icon: "⭐", title: "Rate Us on Google", sub: "Share your experience with others", accent: "bg-[#f3fbf7]" },
                     { icon: "💳", title: "Pay Now via UPI", sub: "Pay the restaurant directly", accent: "bg-brand-pale" },
                     { icon: "🔔", title: "Call Waiter", sub: "Request assistance at your table", accent: "bg-[#f3fbf7]" },
+                    { icon: "💬", title: "Give Feedback", sub: "Share feedback about a dish or experience", accent: "bg-[#f3fbf7]" },
                   ].map((item) => (
                     <div key={item.title} className={`flex items-center gap-4 p-3.5 rounded-xl ${item.accent} border border-[#eee8df]`}>
                       <span className="text-[1.3rem] w-9 h-9 flex items-center justify-center bg-white rounded-lg border border-line" aria-hidden="true">{item.icon}</span>
@@ -168,6 +173,7 @@ export default function Home() {
                   { icon: <IconRupee />, title: "Direct UPI payment", desc: "Your UPI ID. Your money. No gateway, no commission, no delay." },
                   { icon: <IconScan />, title: "Table-wise QR codes", desc: "One QR per table so you know where waiter calls come from. Links stay the same when you update your menu." },
                   { icon: <span className="text-[1.4rem] leading-none">🔔</span>, title: "Call waiter", desc: "Customers can request help from their table. You see it on your dashboard." },
+                  { icon: <IconFeedback />, title: "Customer feedback", desc: "Customers can rate a dish or share feedback. You see it in your dashboard." },
                   { icon: <span className="text-[1.4rem] leading-none">✨</span>, title: "Today's specials", desc: "Highlight a dish or offer of the day. Update it in seconds." },
                 ].map((f) => (
                   <div key={f.title} className="bg-white border border-line rounded-xl p-5 hover:border-[#bfd6cb] transition-colors">
@@ -195,7 +201,7 @@ export default function Home() {
                   <span className="font-display text-[3rem] text-ink leading-none">₹799</span>
                   <span className="text-ink-muted">/month</span>
                 </div>
-                <p className="text-[0.88rem] text-ink-muted mb-7">+ ₹1,000 one-time setup (includes acrylic QR stand)</p>
+
                 <ul className="space-y-3 mb-8">
                   {["Digital menu with photos & prices", "Google review link", "Direct UPI payment button", "Call waiter & today's specials", "Menu editing dashboard", "Table-wise QR codes", "Basic scan analytics"].map((x) => (
                     <li key={x} className="flex items-start gap-3 text-[0.9rem] text-ink-muted"><span className="mt-0.5 text-brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>{x}</span></li>
