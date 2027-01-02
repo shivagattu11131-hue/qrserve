@@ -822,7 +822,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
                 </div>
                 <div className="md:col-span-2">
                   <label className="label">Price (₹)</label>
-                  <input className="input" type="number" min="0" value={item.price} onChange={(e) => updateItem(cat.id, item.id, { price: Number(e.target.value) })} />
+                  <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={item.price === 0 ? "" : String(item.price)} onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, ""); updateItem(cat.id, item.id, { price: v === "" ? 0 : Number(v) }); }} placeholder="0" />
                 </div>
                 <div className="md:col-span-3 min-w-0">
                   <label className="label">Photo (optional)</label>
