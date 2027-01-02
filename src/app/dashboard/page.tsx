@@ -9,9 +9,33 @@ type RestaurantSummary = { id: string; slug: string; name: string; phone: string
 type Role = "owner" | "staff" | "admin";
 
 const ADMIN_KEY_STORAGE = "qrserve_admin_key";
+const DASH_SESSION_KEY = "qrserve_dash_session";
 
 function makeLocalId(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function readDashSession(): { slug: string; pin: string } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(DASH_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { slug?: unknown; pin?: unknown };
+    const slug = typeof parsed.slug === "string" ? parsed.slug : "";
+    const pin = typeof parsed.pin === "string" ? parsed.pin : "";
+    if (!slug || !/^\d{4}$/.test(pin)) return null;
+    return { slug, pin };
+  } catch {
+    return null;
+  }
+}
+
+function saveDashSession(session: { slug: string; pin: string }) {
+  localStorage.setItem(DASH_SESSION_KEY, JSON.stringify(session));
+}
+
+function clearDashSession() {
+  localStorage.removeItem(DASH_SESSION_KEY);
 }
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -67,6 +91,9 @@ export default function DashboardPage() {
     setPin(opts.credential);
     localStorage.setItem("qrserve_restaurant_id", data.restaurant.id);
     localStorage.removeItem("qrserve_pin");
+    if (data.restaurant?.slug && /^\d{4}$/.test(opts.credential)) {
+      saveDashSession({ slug: String(data.restaurant.slug), pin: opts.credential });
+    }
     if (nextRole === "staff") setTab("calls");
     setStage("ready");
     return true;
@@ -115,6 +142,13 @@ export default function DashboardPage() {
             window.history.replaceState({}, "", `/dashboard?r=${encodeURIComponent(slugParam)}${tabParam === "calls" ? "&tab=calls" : ""}`);
             return;
           }
+        }
+        const saved = readDashSession();
+        if (saved && saved.slug === slugParam) {
+          setPin(saved.pin);
+          const ok = await loginWithCredentials({ slug: slugParam, credential: saved.pin });
+          if (ok) return;
+          clearDashSession();
         }
         setStage("pin");
         return;
@@ -229,6 +263,7 @@ export default function DashboardPage() {
     sessionStorage.removeItem(ADMIN_KEY_STORAGE);
     localStorage.removeItem("qrserve_pin");
     localStorage.removeItem("qrserve_restaurant_id");
+    clearDashSession();
     setRestaurant(null);
     setPin("");
     setAdminKey("");
