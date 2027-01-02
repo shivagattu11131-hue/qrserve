@@ -18,6 +18,7 @@ function toSummary(r: Restaurant) {
     address: r.address,
     upiId: r.upiId,
     ownerPin: r.ownerPin,
+    staffPin: r.staffPin || "",
     status: getRestaurantStatus(r),
     createdAt: r.createdAt,
     scanCount: r.scanCount || 0,
@@ -44,13 +45,20 @@ export async function PATCH(req: NextRequest) {
     const id = String(body.id || "");
     const status = String(body.status || "") as RestaurantStatus;
     const ownerPin = body.ownerPin !== undefined ? String(body.ownerPin || "").trim() : undefined;
+    const staffPin = body.staffPin !== undefined ? String(body.staffPin || "").trim() : undefined;
     if (!id || !VALID_STATUSES.includes(status)) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
     if (ownerPin !== undefined && !/^\d{4}$/.test(ownerPin)) {
-      return NextResponse.json({ error: "PIN must be 4 digits" }, { status: 400 });
+      return NextResponse.json({ error: "Owner PIN must be 4 digits" }, { status: 400 });
     }
-    const updated = await updateRestaurant(id, ownerPin !== undefined ? { status, ownerPin } : { status });
+    if (staffPin !== undefined && !/^\d{4}$/.test(staffPin)) {
+      return NextResponse.json({ error: "Staff PIN must be 4 digits" }, { status: 400 });
+    }
+    const patch: Partial<Restaurant> = { status };
+    if (ownerPin !== undefined) patch.ownerPin = ownerPin;
+    if (staffPin !== undefined) patch.staffPin = staffPin;
+    const updated = await updateRestaurant(id, patch);
     if (!updated) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
     return NextResponse.json({ ok: true, restaurant: toSummary(updated) });
   } catch {

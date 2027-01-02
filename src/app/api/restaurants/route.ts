@@ -1,22 +1,14 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getRestaurantById, getRestaurantBySlug, getRestaurantStatus, listRestaurants, updateRestaurant, resolveCall } from "@/lib/db";
+import { canAccessRestaurant, canManageRestaurant, isAdmin as isAdminReq } from "@/lib/auth";
 import type { Restaurant } from "@/lib/types";
 
 function safeRestaurant(r: Restaurant) {
   const copy: Partial<Restaurant> = { ...r };
   delete copy.ownerPin;
+  delete copy.staffPin;
+  delete copy.pushSubscriptions;
   return copy;
-}
-
-function isAdmin(req: NextRequest) {
-  const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) return false;
-  return req.headers.get("x-admin-key") === expected;
-}
-
-function pinMatches(pin: string) {
-  const adminPass = process.env.ADMIN_PASSWORD || "";
-  return (adminPass !== "" && pin === adminPass);
 }
 
 async function resolveRestaurant(id: string, slug: string) {
@@ -30,18 +22,17 @@ export async function GET(req: NextRequest) {
   const slug = searchParams.get("slug") || "";
   const id = searchParams.get("id") || "";
   const pin = searchParams.get("pin") || req.headers.get("x-owner-pin") || "";
-  const admin = isAdmin(req);
+  const admin = isAdminReq(req);
 
   if (id || slug) {
     const r = await resolveRestaurant(id, slug);
     if (!r) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (!admin && (!pin || (r.ownerPin !== pin && !pinMatches(pin)))) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-    }
-    if (!admin && getRestaurantStatus(r) !== "approved" && r.ownerPin !== pin) {
+    const access = canAccessRestaurant(r, pin, req);
+    if (!access.ok) return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
+    if (!admin && access.role === "owner" && getRestaurantStatus(r) !== "approved") {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    return NextResponse.json({ restaurant: safeRestaurant(r) });
+    return NextResponse.json({ restaurant: safeRestaurant(r), role: access.role });
   }
 
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -58,20 +49,28 @@ export async function PUT(req: NextRequest) {
     if (!id && !slug) return NextResponse.json({ error: "Missing restaurant identifier" }, { status: 400 });
     const existing = await resolveRestaurant(id, slug);
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    const admin = isAdmin(req);
-    if (!admin && (!pin || (existing.ownerPin !== pin && !pinMatches(pin)))) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
+    const access = canAccessRestaurant(existing, pin, req);
+    if (!access.ok) return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
+
+    const rawPatch = (body.patch || {}) as Partial<Restaurant>;
+    const patchKeys = Object.keys(rawPatch).filter((k) => !["status", "ownerPin", "staffPin", "slug", "id", "createdAt", "pushSubscriptions"].includes(k));
+    if (access.role === "staff") {
+      if (patchKeys.length > 0) return NextResponse.json({ error: "Staff account cannot edit settings" }, { status: 403 });
+      return NextResponse.json({ ok: true, restaurant: safeRestaurant(existing), role: access.role });
     }
 
-    const patch: Partial<Restaurant> = { ...(body.patch || {}) };
+    const patch: Partial<Restaurant> = { ...rawPatch };
     delete patch.status;
     delete patch.ownerPin;
+    delete patch.staffPin;
     delete patch.slug;
     delete patch.id;
     delete patch.createdAt;
+    delete patch.pushSubscriptions;
     const updated = await updateRestaurant(existing.id, patch);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return NextResponse.json({ ok: true, restaurant: safeRestaurant(updated) });
+    const role = isAdminReq(req) ? "admin" : "owner";
+    return NextResponse.json({ ok: true, restaurant: safeRestaurant(updated), role });
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
@@ -87,11 +86,10 @@ export async function PATCH(req: NextRequest) {
       const pin = String(body.pin || req.headers.get("x-owner-pin") || "");
       const existing = await getRestaurantById(restaurantId);
       if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-      if (!isAdmin(req) && (!pin || (existing.ownerPin !== pin && !pinMatches(pin)))) {
-        return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-      }
+      const access = canAccessRestaurant(existing, pin, req);
+      if (!access.ok) return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
       const r = await resolveCall(restaurantId, callId);
-      return NextResponse.json({ ok: true, restaurant: r ? safeRestaurant(r) : null });
+      return NextResponse.json({ ok: true, restaurant: r ? safeRestaurant(r) : null, role: access.role });
     }
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch {

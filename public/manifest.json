@@ -1,0 +1,17 @@
+{
+  "name": "QRServe Dashboard",
+  "short_name": "QRServe",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7fcfa",
+  "theme_color": "#1a7a5a",
+  "description": "QRServe restaurant dashboard and waiter call alerts.",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}

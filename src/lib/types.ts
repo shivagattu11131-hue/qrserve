@@ -31,6 +31,13 @@ export type WaiterCall = {
 
 export type RestaurantStatus = "pending" | "approved" | "rejected";
 
+export type PushSubscriptionRecord = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  role: "owner" | "staff";
+  createdAt: string;
+};
+
 export type Restaurant = {
   id: string;
   slug: string;
@@ -44,10 +51,12 @@ export type Restaurant = {
   upiId: string;
   upiName: string;
   ownerPin: string;
+  staffPin: string;
   callWaiterEnabled: boolean;
   specials: Special[];
   categories: MenuCategory[];
   calls: WaiterCall[];
+  pushSubscriptions?: PushSubscriptionRecord[];
   scanCount: number;
   menuViewCount: number;
   createdAt: string;

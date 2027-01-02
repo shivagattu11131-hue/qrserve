@@ -17,6 +17,12 @@ const body = DM_Sans({
 export const metadata: Metadata = {
   title: "QRServe - QR for your restaurant's menu, reviews & payments",
   description: "QRServe gives restaurants table-wise QR codes for a digital menu, Google reviews, and direct UPI payments. Simple setup. ₹699/month.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "QRServe",
+    statusBarStyle: "default",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

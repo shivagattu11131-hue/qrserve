@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { addWaiterCall } from "@/lib/db";
+import { addWaiterCall, getRestaurantBySlug } from "@/lib/db";
+import { sendPushToRestaurant } from "@/lib/push";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,6 +11,19 @@ export async function POST(req: NextRequest) {
     if (!slug) return NextResponse.json({ error: "Missing slug" }, { status: 400 });
     const call = await addWaiterCall(slug, table, note);
     if (!call) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+
+    const r = await getRestaurantBySlug(slug);
+    if (r) {
+      const title = `Table ${table || "?"} needs help`;
+      const bodyText = note ? `${r.name}: ${note}` : `${r.name}: A customer called for assistance.`;
+      sendPushToRestaurant(r, {
+        title,
+        body: bodyText,
+        url: `/dashboard?r=${encodeURIComponent(r.slug)}&tab=calls`,
+        tag: `call-${call.id}`,
+      }).catch(() => {});
+    }
+
     return NextResponse.json({ ok: true, call });
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });

@@ -12,6 +12,7 @@ type AdminRestaurant = {
   address: string;
   upiId: string;
   ownerPin: string;
+  staffPin: string;
   status: RestaurantStatus;
   createdAt: string;
   scanCount: number;
@@ -37,6 +38,7 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
+  const [staffPinInputs, setStaffPinInputs] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
 
@@ -115,23 +117,28 @@ export default function AdminPage() {
     }
   };
 
-  const savePin = async (r: AdminRestaurant) => {
-    const newPin = (pinInputs[r.id] ?? r.ownerPin).trim();
-    if (!/^\d{4}$/.test(newPin)) {
-      setError("PIN must be 4 digits.");
+  const savePin = async (r: AdminRestaurant, kind: "owner" | "staff") => {
+    const value = (kind === "owner" ? (pinInputs[r.id] ?? r.ownerPin) : (staffPinInputs[r.id] ?? r.staffPin)).trim();
+    if (!/^\d{4}$/.test(value)) {
+      setError((kind === "owner" ? "Owner" : "Staff") + " PIN must be exactly 4 digits.");
       return;
     }
-    setBusyId(r.id);
+    setBusyId(r.id + "-" + kind);
     setError("");
     try {
       const res = await fetch("/api/admin", {
         method: "PATCH",
         headers: { "Content-Type": "application/json", "x-admin-key": key },
-        body: JSON.stringify({ id: r.id, status: r.status, ownerPin: newPin }),
+        body: JSON.stringify({ id: r.id, status: r.status, ...(kind === "owner" ? { ownerPin: value } : { staffPin: value }) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(data.error || "Could not update PIN.");
-      else await loadRestaurants(key);
+      if (!res.ok) {
+        setError(data.error || "Could not update PIN.");
+      } else {
+        if (kind === "owner") setPinInputs((prev) => { const next = { ...prev }; delete next[r.id]; return next; });
+        else setStaffPinInputs((prev) => { const next = { ...prev }; delete next[r.id]; return next; });
+        await loadRestaurants(key);
+      }
     } finally {
       setBusyId(null);
     }
@@ -147,10 +154,12 @@ export default function AdminPage() {
     }
   };
 
-  const copyLoginDetails = async (r: AdminRestaurant) => {
+  const copyLoginDetails = async (r: AdminRestaurant, kind: "owner" | "staff") => {
     const base = origin || window.location.origin;
-    const text = `${r.name} Dashboard Login\nDashboard URL: ${base}/dashboard?r=${r.slug}\nPIN: ${r.ownerPin}`;
-    await copyText(`details-${r.id}`, text);
+    const pinValue = kind === "owner" ? r.ownerPin : r.staffPin;
+    const label = kind === "owner" ? "Owner" : "Staff (waiter calls only)";
+    const text = `${r.name} - ${label} Login\nDashboard URL: ${base}/dashboard?r=${r.slug}\nPIN: ${pinValue}${kind === "staff" ? "\n\nOpen this link, enter the staff PIN, then tap Enable notifications to receive waiter-call alerts on this phone." : ""}`;
+    await copyText(`details-${kind}-${r.id}`, text);
   };
 
   const logout = () => {
@@ -274,22 +283,42 @@ export default function AdminPage() {
                           </div>
                         </div>
 
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <label className="text-[0.75rem] text-ink-muted" htmlFor={`pin-${r.id}`}>Owner PIN:</label>
-                          <input
-                            id={`pin-${r.id}`}
-                            className="input w-[100px] py-1.5 px-2.5 text-[0.85rem] font-mono"
-                            value={pinInputs[r.id] ?? r.ownerPin}
-                            maxLength={4}
-                            inputMode="numeric"
-                            onChange={(e) => setPinInputs((prev) => ({ ...prev, [r.id]: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
-                          />
-                          {(pinInputs[r.id] ?? r.ownerPin) !== r.ownerPin && (
-                            <button onClick={() => savePin(r)} disabled={busyId === r.id} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">Save PIN</button>
-                          )}
-                          <button onClick={() => copyLoginDetails(r)} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">
-                            {copiedId === `details-${r.id}` ? "Copied!" : "Copy URL + PIN message"}
-                          </button>
+                        <div className="mt-3 space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="text-[0.75rem] text-ink-muted w-[78px]" htmlFor={`pin-${r.id}`}>Owner PIN:</label>
+                            <input
+                              id={`pin-${r.id}`}
+                              className="input w-[100px] py-1.5 px-2.5 text-[0.85rem] font-mono"
+                              value={pinInputs[r.id] ?? r.ownerPin}
+                              maxLength={4}
+                              inputMode="numeric"
+                              onChange={(e) => setPinInputs((prev) => ({ ...prev, [r.id]: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
+                            />
+                            {(pinInputs[r.id] ?? r.ownerPin) !== r.ownerPin && (
+                              <button onClick={() => savePin(r, "owner")} disabled={busyId === r.id + "-owner"} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">Save owner PIN</button>
+                            )}
+                            <button onClick={() => copyLoginDetails(r, "owner")} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">
+                              {copiedId === `details-owner-${r.id}` ? "Copied!" : "Copy owner message"}
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="text-[0.75rem] text-ink-muted w-[78px]" htmlFor={`staff-pin-${r.id}`}>Staff PIN:</label>
+                            <input
+                              id={`staff-pin-${r.id}`}
+                              className="input w-[100px] py-1.5 px-2.5 text-[0.85rem] font-mono"
+                              value={staffPinInputs[r.id] ?? r.staffPin}
+                              maxLength={4}
+                              inputMode="numeric"
+                              onChange={(e) => setStaffPinInputs((prev) => ({ ...prev, [r.id]: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
+                            />
+                            {(staffPinInputs[r.id] ?? r.staffPin) !== r.staffPin && (
+                              <button onClick={() => savePin(r, "staff")} disabled={busyId === r.id + "-staff"} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">Save staff PIN</button>
+                            )}
+                            <button onClick={() => copyLoginDetails(r, "staff")} className="btn btn-outline py-1.5 px-3 text-[0.78rem]">
+                              {copiedId === `details-staff-${r.id}` ? "Copied!" : "Copy staff message"}
+                            </button>
+                            <span className="text-[0.72rem] text-ink-muted">Staff can only see waiter calls (no menu/settings).</span>
+                          </div>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">

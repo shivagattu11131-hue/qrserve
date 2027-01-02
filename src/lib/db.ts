@@ -37,6 +37,7 @@ function seedRestaurant(): Restaurant {
     upiId: "democafe@upi",
     upiName: "Demo Cafe",
     ownerPin: "1234",
+    staffPin: "5678",
     callWaiterEnabled: true,
     scanCount: 24,
     menuViewCount: 18,
@@ -72,6 +73,7 @@ function seedRestaurant(): Restaurant {
       },
     ],
     calls: [],
+    pushSubscriptions: [],
   };
 }
 
@@ -85,12 +87,21 @@ async function ensureDataFile() {
   }
 }
 
+function normalizeRestaurant(r: Restaurant): Restaurant {
+  return {
+    ...r,
+    staffPin: typeof r.staffPin === "string" && /^\d{4}$/.test(r.staffPin) ? r.staffPin : "",
+    pushSubscriptions: Array.isArray(r.pushSubscriptions) ? r.pushSubscriptions : [],
+    calls: Array.isArray(r.calls) ? r.calls : [],
+  };
+}
+
 async function readAll(): Promise<Restaurant[]> {
   await ensureDataFile();
   const raw = await fs.readFile(DATA_FILE, "utf-8");
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? (parsed as Restaurant[]).map(normalizeRestaurant) : [];
   } catch {
     return [];
   }
@@ -113,6 +124,10 @@ export async function getRestaurantBySlug(slug: string): Promise<Restaurant | nu
 export async function getRestaurantById(id: string): Promise<Restaurant | null> {
   const all = await readAll();
   return all.find((r) => r.id === id) || null;
+}
+
+function randomPin() {
+  return String(Math.floor(1000 + Math.random() * 9000));
 }
 
 export async function createRestaurant(input: {
@@ -145,6 +160,7 @@ export async function createRestaurant(input: {
     upiId: input.upiId.trim(),
     upiName: (input.upiName || input.name).trim(),
     ownerPin: input.ownerPin.trim() || "1234",
+    staffPin: randomPin(),
     callWaiterEnabled: true,
     scanCount: 0,
     menuViewCount: 0,
@@ -158,6 +174,7 @@ export async function createRestaurant(input: {
       },
     ],
     calls: [],
+    pushSubscriptions: [],
   };
   all.push(r);
   await writeAll(all);
@@ -176,6 +193,36 @@ export async function updateRestaurant(id: string, patch: Partial<Restaurant>): 
   all[idx] = { ...all[idx], ...safe };
   await writeAll(all);
   return all[idx];
+}
+
+export async function addPushSubscription(restaurantId: string, sub: { endpoint: string; keys: { p256dh: string; auth: string }; role: "owner" | "staff" }) {
+  const all = await readAll();
+  const r = all.find((x) => x.id === restaurantId);
+  if (!r) return null;
+  const list = (r.pushSubscriptions || []).filter((s) => s.endpoint !== sub.endpoint);
+  list.push({ endpoint: sub.endpoint, keys: sub.keys, role: sub.role, createdAt: new Date().toISOString() });
+  r.pushSubscriptions = list.slice(-50);
+  await writeAll(all);
+  return r;
+}
+
+export async function removePushSubscription(restaurantId: string, endpoint: string) {
+  const all = await readAll();
+  const r = all.find((x) => x.id === restaurantId);
+  if (!r) return null;
+  r.pushSubscriptions = (r.pushSubscriptions || []).filter((s) => s.endpoint !== endpoint);
+  await writeAll(all);
+  return r;
+}
+
+export async function prunePushSubscriptions(restaurantId: string, deadEndpoints: string[]) {
+  if (deadEndpoints.length === 0) return;
+  const all = await readAll();
+  const r = all.find((x) => x.id === restaurantId);
+  if (!r) return;
+  const dead = new Set(deadEndpoints);
+  r.pushSubscriptions = (r.pushSubscriptions || []).filter((s) => !dead.has(s.endpoint));
+  await writeAll(all);
 }
 
 export async function incrementScan(slug: string) {

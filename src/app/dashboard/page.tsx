@@ -1,16 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Restaurant, MenuCategory, MenuItem, Special } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
 
 type RestaurantSummary = { id: string; slug: string; name: string; phone: string; createdAt: string };
+type Role = "owner" | "staff" | "admin";
 
 const ADMIN_KEY_STORAGE = "qrserve_admin_key";
 
 function makeLocalId(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function getPushPermissionState() {
+  if (typeof window === "undefined" || !("Notification" in window)) return "unsupported" as const;
+  return Notification.permission;
 }
 
 export default function DashboardPage() {
@@ -22,6 +37,7 @@ export default function DashboardPage() {
   const [adminInput, setAdminInput] = useState("");
   const [pin, setPin] = useState("");
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [role, setRole] = useState<Role>("owner");
   const [tab, setTab] = useState<"overview" | "menu" | "specials" | "settings" | "calls">("overview");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -29,23 +45,29 @@ export default function DashboardPage() {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [newlyCreated, setNewlyCreated] = useState(false);
   const [initialTableCount, setInitialTableCount] = useState<number>(10);
-
+  const seenCallIds = useRef<Set<string>>(new Set());
+  const callsReadyRef = useRef(false);
 
   const loginWithCredentials = useCallback(async (opts: { id?: string; slug?: string; credential: string }): Promise<boolean> => {
-    const res = await fetch("/api/restaurants", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: opts.id || "", slug: opts.slug || "", pin: opts.credential, patch: {} }),
+    const params = new URLSearchParams();
+    if (opts.id) params.set("id", opts.id);
+    if (opts.slug) params.set("slug", opts.slug);
+    params.set("pin", opts.credential);
+    const res = await fetch(`/api/restaurants?${params.toString()}`, {
+      headers: { "x-owner-pin": opts.credential, "x-admin-key": opts.credential },
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setError(data.error === "Invalid PIN" ? "Wrong PIN. Please try again." : (data.error || "Could not log in."));
       return false;
     }
+    const nextRole = (data.role || "owner") as Role;
     setRestaurant(data.restaurant);
+    setRole(nextRole);
     setPin(opts.credential);
     localStorage.setItem("qrserve_restaurant_id", data.restaurant.id);
     localStorage.removeItem("qrserve_pin");
+    if (nextRole === "staff") setTab("calls");
     setStage("ready");
     return true;
   }, []);
@@ -68,6 +90,8 @@ export default function DashboardPage() {
       }
       const slugParam = (params.get("r") || "").trim();
       const pinParam = (params.get("pin") || "").trim();
+      const tabParam = (params.get("tab") || "").trim();
+      if (tabParam === "calls") setTab("calls");
       const savedAdminKey = sessionStorage.getItem(ADMIN_KEY_STORAGE) || "";
 
       if (savedAdminKey && (await loadAdminRestaurants(savedAdminKey))) {
@@ -88,7 +112,7 @@ export default function DashboardPage() {
         if (pinParam) {
           const ok = await loginWithCredentials({ slug: slugParam, credential: pinParam });
           if (ok) {
-            window.history.replaceState({}, "", `/dashboard?r=${encodeURIComponent(slugParam)}`);
+            window.history.replaceState({}, "", `/dashboard?r=${encodeURIComponent(slugParam)}${tabParam === "calls" ? "&tab=calls" : ""}`);
             return;
           }
         }
@@ -129,14 +153,43 @@ export default function DashboardPage() {
     loginWithCredentials({ id, credential: adminKey });
   };
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     if (!restaurant) return;
     const res = await fetch(`/api/restaurants?id=${encodeURIComponent(restaurant.id)}`, {
       headers: { "x-owner-pin": pin, "x-admin-key": adminKey || pin },
     });
-    const data = await res.json();
-    if (res.ok) setRestaurant(data.restaurant);
-  };
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.restaurant) {
+      const next = data.restaurant as Restaurant;
+      if (callsReadyRef.current) {
+        const prev = seenCallIds.current;
+        const newPending = (next.calls || []).filter((c) => c.status === "pending" && !prev.has(c.id));
+        if (newPending.length > 0 && typeof document !== "undefined" && document.visibilityState !== "visible") {
+          // best-effort in-tab beep cue handled by UI state/poll; push handles background
+        }
+      }
+      seenCallIds.current = new Set((next.calls || []).map((c) => c.id));
+      callsReadyRef.current = true;
+      setRestaurant(next);
+    }
+  }, [restaurant, pin, adminKey]);
+
+  useEffect(() => {
+    if (!restaurant) return;
+    if (!callsReadyRef.current) {
+      seenCallIds.current = new Set((restaurant.calls || []).map((c) => c.id));
+      callsReadyRef.current = true;
+    }
+  }, [restaurant]);
+
+  useEffect(() => {
+    if (stage !== "ready" || !restaurant) return;
+    const ms = role === "staff" ? 8000 : 12000;
+    const t = setInterval(() => { refresh().catch(() => {}); }, ms);
+    const onVis = () => { if (document.visibilityState === "visible") refresh().catch(() => {}); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  }, [stage, restaurant, role, refresh]);
 
   const savePatch = async (patch: Partial<Restaurant>, quiet = false) => {
     if (!restaurant) return;
@@ -181,6 +234,7 @@ export default function DashboardPage() {
     setAdminKey("");
     setRestaurants([]);
     setOwnerSlug("");
+    setRole("owner");
     setStage("admin-login");
   };
 
@@ -206,7 +260,7 @@ export default function DashboardPage() {
           <div className="max-w-[520px] mx-auto">
             <p className="text-[0.8rem] font-semibold tracking-[0.12em] uppercase text-brand mb-4">Dashboard</p>
             <h1 className="font-display text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-tight text-ink mb-3">Sign in to continue.</h1>
-            <p className="text-ink-muted mb-8 leading-relaxed text-[0.92rem]">Dashboards require admin login or a restaurant PIN provided by admin.</p>
+            <p className="text-ink-muted mb-8 leading-relaxed text-[0.92rem]">Owners and staff use the restaurant link + PIN shared by admin. Staff PIN opens waiter calls only.</p>
 
             {error && <div className="mb-4 bg-[#fdeeed] border border-[#f5dada] text-[#b83d2e] rounded-lg px-4 py-3 text-[0.88rem]">{error}</div>}
 
@@ -220,21 +274,21 @@ export default function DashboardPage() {
                 </div>
                 <button type="submit" className="btn btn-primary w-full">Open admin dashboard</button>
                 <div className="mt-4 text-center">
-                  <button type="button" onClick={() => { setStage("owner-login"); setError(""); }} className="text-[0.84rem] text-ink-muted hover:text-ink underline">Log in as restaurant owner with PIN</button>
+                  <button type="button" onClick={() => { setStage("owner-login"); setError(""); }} className="text-[0.84rem] text-ink-muted hover:text-ink underline">Restaurant / staff login with PIN</button>
                 </div>
               </form>
             )}
 
             {stage === "owner-login" && (
               <form onSubmit={handleOwnerLogin} className="bg-white border border-line rounded-2xl p-6">
-                <p className="font-medium text-ink mb-1">Owner login</p>
-                <p className="text-[0.84rem] text-ink-muted mb-5">Enter the restaurant link and PIN shared by admin.</p>
+                <p className="font-medium text-ink mb-1">Restaurant / staff login</p>
+                <p className="text-[0.84rem] text-ink-muted mb-5">Enter the restaurant link and the PIN shared by admin. Use the <span className="font-medium text-ink">staff PIN</span> for waiter calls only (no owner PIN needed).</p>
                 <div className="field">
                   <label className="label" htmlFor="ownerSlug">Restaurant link or name slug</label>
                   <input id="ownerSlug" className="input" value={ownerSlug} onChange={(e) => setOwnerSlug(e.target.value)} placeholder="1234" required />
                 </div>
                 <div className="field">
-                  <label className="label" htmlFor="ownerPinInput">PIN</label>
+                  <label className="label" htmlFor="ownerPinInput">PIN (owner or staff)</label>
                   <input id="ownerPinInput" className="input max-w-[180px] tracking-[0.3em] font-mono" inputMode="numeric" pattern="\d{4}" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" required />
                 </div>
                 <button type="submit" className="btn btn-primary w-full">Log in</button>
@@ -247,9 +301,9 @@ export default function DashboardPage() {
             {stage === "pin" && (
               <form onSubmit={(e) => { e.preventDefault(); handleOwnerLogin(e); }} className="bg-white border border-line rounded-2xl p-6">
                 <p className="font-medium text-ink mb-1">Restaurant: /{ownerSlug}</p>
-                <p className="text-[0.82rem] text-ink-muted mb-5">Enter the 4-digit PIN provided by admin.</p>
+                <p className="text-[0.82rem] text-ink-muted mb-5">Enter the 4-digit PIN provided by admin. Use the staff PIN for waiter-call access only.</p>
                 <div className="field">
-                  <label className="label" htmlFor="pin">PIN</label>
+                  <label className="label" htmlFor="pin">PIN (owner or staff)</label>
                   <input id="pin" className="input max-w-[200px] tracking-[0.3em] font-mono" inputMode="numeric" pattern="\d{4}" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" autoFocus required />
                 </div>
                 <button type="submit" className="btn btn-primary">Open dashboard</button>
@@ -285,6 +339,7 @@ export default function DashboardPage() {
 
   const pendingCalls = restaurant.calls.filter((c) => c.status === "pending");
   const rStatus = restaurant.status || "approved";
+  const isStaff = role === "staff";
 
   return (
     <div className="min-h-screen bg-[#f6faf8] text-ink">
@@ -296,25 +351,25 @@ export default function DashboardPage() {
             </Link>
             <div className="min-w-0">
               <p className="font-semibold text-[0.95rem] text-ink truncate leading-tight">{restaurant.name}</p>
-              <p className="text-[0.72rem] text-ink-muted truncate">/r/{restaurant.slug}</p>
+              <p className="text-[0.72rem] text-ink-muted truncate">{isStaff ? "Staff view · Waiter calls" : `/r/${restaurant.slug}`}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             {adminKey && <Link href="/admin" className="btn btn-ghost text-[0.84rem] hidden sm:inline-flex shrink-0 whitespace-nowrap">Approvals</Link>}
-            <a href={`/r/${restaurant.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem] shrink-0 whitespace-nowrap">View live page</a>
+            {!isStaff && <a href={`/r/${restaurant.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-2 px-4 text-[0.84rem] shrink-0 whitespace-nowrap">View live page</a>}
             <button onClick={logout} className="btn btn-ghost text-[0.84rem] shrink-0 whitespace-nowrap">Log out</button>
           </div>
         </div>
       </header>
 
       <div className="max-w-[1280px] mx-auto px-5 py-6">
-        {rStatus !== "approved" && (
+        {rStatus !== "approved" && !isStaff && (
           <div className={`mb-5 rounded-xl px-5 py-4 border ${rStatus === "pending" ? "bg-[#fdf3e0] border-[#f1dfb9] text-[#7d520d]" : "bg-[#fdeeed] border-[#f5dada] text-[#9c3325]"}`}>
             <p className="font-semibold text-[0.95rem]">{rStatus === "pending" ? "Pending admin approval" : "Restaurant not public"}</p>
             <p className="text-[0.85rem] mt-0.5 leading-relaxed">The public QR page is only visible once this restaurant is approved by admin.</p>
           </div>
         )}
-        {newlyCreated && rStatus === "approved" && (
+        {newlyCreated && rStatus === "approved" && !isStaff && (
           <div className="mb-5 bg-brand-pale border border-[#cfe3d8] text-brand rounded-xl px-5 py-4 flex items-start justify-between gap-4">
             <div>
               <p className="font-semibold text-[0.95rem]">Your restaurant is live.</p>
@@ -324,32 +379,41 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="flex gap-2 overflow-x-auto pb-1 mb-6">
-          {([
-            ["overview", "Overview"],
-            ["menu", "Menu"],
-            ["specials", "Today\'s specials"],
-            ["calls", `Waiter calls${pendingCalls.length ? ` (${pendingCalls.length})` : ""}`],
-            ["settings", "Settings"],
-          ] as const).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-lg text-[0.86rem] font-semibold whitespace-nowrap transition-colors ${tab === k ? "bg-ink text-white" : "bg-white text-ink-muted border border-line hover:text-ink"}`}>
-              {label}
-            </button>
-          ))}
-        </div>
+        {!isStaff && (
+          <div className="flex gap-2 overflow-x-auto pb-1 mb-6">
+            {([
+              ["overview", "Overview"],
+              ["menu", "Menu"],
+              ["specials", "Today\'s specials"],
+              ["calls", `Waiter calls${pendingCalls.length ? ` (${pendingCalls.length})` : ""}`],
+              ["settings", "Settings"],
+            ] as const).map(([k, label]) => (
+              <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-lg text-[0.86rem] font-semibold whitespace-nowrap transition-colors ${tab === k ? "bg-ink text-white" : "bg-white text-ink-muted border border-line hover:text-ink"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {error && <div className="mb-4 bg-[#fdeeed] border border-[#f5dada] text-[#b83d2e] rounded-lg px-4 py-3 text-[0.88rem]">{error}</div>}
         {notice && <div className="mb-4 bg-brand-pale border border-[#cfe3d8] text-brand rounded-lg px-4 py-3 text-[0.88rem]">{notice}</div>}
 
-        {tab === "overview" && <OverviewTab restaurant={restaurant} publicUrl={publicUrl} qrDataUrl={qrDataUrl} initialTableCount={initialTableCount} onRefresh={refresh} />}
-        {tab === "menu" && <MenuTab restaurant={restaurant} pin={pin} onSaved={setRestaurant} setError={setError} setNotice={setNotice} setSaving={setSaving} saving={saving} />}
-        {tab === "specials" && <SpecialsTab restaurant={restaurant} onSave={(specials) => savePatch({ specials })} saving={saving} />}
-        {tab === "calls" && <CallsTab restaurant={restaurant} pin={pin} onRefresh={refresh} />}
-        {tab === "settings" && <SettingsTab restaurant={restaurant} onSave={(patch) => savePatch(patch)} saving={saving} />}
+        {isStaff ? (
+          <CallsTab restaurant={restaurant} pin={pin} onRefresh={refresh} isStaff />
+        ) : (
+          <>
+            {tab === "overview" && <OverviewTab restaurant={restaurant} publicUrl={publicUrl} qrDataUrl={qrDataUrl} initialTableCount={initialTableCount} onRefresh={refresh} />}
+            {tab === "menu" && <MenuTab restaurant={restaurant} pin={pin} onSaved={setRestaurant} setError={setError} setNotice={setNotice} setSaving={setSaving} saving={saving} />}
+            {tab === "specials" && <SpecialsTab restaurant={restaurant} onSave={(specials) => savePatch({ specials })} saving={saving} />}
+            {tab === "calls" && <CallsTab restaurant={restaurant} pin={pin} onRefresh={refresh} isStaff={false} />}
+            {tab === "settings" && <SettingsTab restaurant={restaurant} onSave={(patch) => savePatch(patch)} saving={saving} />}
+          </>
+        )}
       </div>
     </div>
   );
 }
+
 
 function OverviewTab({ restaurant: r, publicUrl, qrDataUrl, initialTableCount, onRefresh }: { restaurant: Restaurant; publicUrl: string; qrDataUrl: string; initialTableCount: number; onRefresh: () => void }) {
   const downloadQr = () => {
@@ -834,10 +898,90 @@ function SpecialsTab({ restaurant, onSave, saving }: { restaurant: Restaurant; o
   );
 }
 
-function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin: string; onRefresh: () => void }) {
+function CallsTab({ restaurant, pin, onRefresh, isStaff }: { restaurant: Restaurant; pin: string; onRefresh: () => void; isStaff: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [pushState, setPushState] = useState<"loading" | "unsupported" | "default" | "granted" | "denied" | "subscribed">("loading");
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMsg, setPushMsg] = useState("");
   const pending = restaurant.calls.filter((c) => c.status === "pending");
   const done = restaurant.calls.filter((c) => c.status === "done");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        if (!cancelled) setPushState("unsupported");
+        return;
+      }
+      const perm = Notification.permission;
+      if (perm === "denied") { if (!cancelled) setPushState("denied"); return; }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (!cancelled) setPushState(sub ? "subscribed" : (perm === "granted" ? "granted" : "default"));
+      } catch {
+        if (!cancelled) setPushState(perm === "granted" ? "granted" : "default");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [restaurant.id]);
+
+  const enableNotifications = async () => {
+    setPushBusy(true);
+    setPushMsg("");
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        setPushState("unsupported");
+        setPushMsg("Push notifications are not supported on this browser. On iPhone, open this page in Safari, tap Share > Add to Home Screen, then open the app and enable notifications.");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setPushState(perm === "denied" ? "denied" : "default");
+        setPushMsg(perm === "denied" ? "Notifications are blocked in browser settings for this site." : "Notification permission was not granted.");
+        return;
+      }
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const keyRes = await fetch("/api/push/public-key");
+      const keyData = await keyRes.json().catch(() => ({}));
+      if (!keyRes.ok || !keyData.publicKey) throw new Error(keyData.error || "Push is not configured on server.");
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyData.publicKey) });
+      }
+      const saveRes = await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: restaurant.id, pin, subscription: sub.toJSON() }),
+      });
+      const saveData = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok) throw new Error(saveData.error || "Could not save notification subscription.");
+      setPushState("subscribed");
+      setPushMsg("Notifications enabled on this device. Keep them allowed to receive waiter-call alerts.");
+    } catch (err) {
+      setPushMsg(err instanceof Error ? err.message : "Could not enable notifications.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const disableNotifications = async () => {
+    setPushBusy(true);
+    setPushMsg("");
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: restaurant.id, pin, endpoint: sub.endpoint }) }).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      }
+      setPushState(Notification.permission === "granted" ? "granted" : "default");
+      setPushMsg("Notifications disabled on this device.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const resolve = async (callId: string) => {
     setBusy(callId);
@@ -852,12 +996,35 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
   return (
     <div className="max-w-[860px] space-y-6">
       <div className="bg-white border border-line rounded-2xl p-6">
-        <div className="flex items-start justify-between gap-4 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
           <div>
             <h2 className="font-display text-[1.5rem] text-ink">Waiter calls</h2>
-            <p className="text-[0.86rem] text-ink-muted mt-1">When a customer taps &quot;Call Waiter&quot; on your page, it shows up here. Keep this tab open during service.</p>
+            <p className="text-[0.86rem] text-ink-muted mt-1">When a customer taps &quot;Call Waiter&quot; on your page, it appears here. This page auto-refreshes every {isStaff ? "8" : "12"} seconds.</p>
           </div>
-          <button onClick={onRefresh} className="btn btn-outline py-2.5 px-4 text-[0.84rem]">Refresh</button>
+          <button onClick={onRefresh} className="btn btn-outline py-2.5 px-4 text-[0.84rem] shrink-0">Refresh</button>
+        </div>
+
+        <div className={`mb-5 rounded-xl border px-4 py-4 ${pushState === "subscribed" ? "bg-brand-pale border-[#cfe3d8]" : "bg-[#f7faf8] border-line"}`}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold text-[0.92rem] text-ink">Mobile notifications</p>
+              <p className="text-[0.8rem] text-ink-muted mt-0.5">
+                {pushState === "subscribed"
+                  ? "Enabled on this device. You’ll get a phone notification when a customer calls a waiter."
+                  : "Enable to get real phone alerts for waiter calls (works in background on HTTPS). On iPhone: Add to Home Screen first, then enable."}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {pushState === "subscribed" ? (
+                <button onClick={disableNotifications} disabled={pushBusy} className="btn btn-outline py-2 px-4 text-[0.82rem] disabled:opacity-60">{pushBusy ? "..." : "Disable"}</button>
+              ) : (
+                <button onClick={enableNotifications} disabled={pushBusy || pushState === "unsupported" || pushState === "loading"} className="btn btn-primary py-2 px-4 text-[0.82rem] disabled:opacity-60">{pushBusy ? "Enabling..." : "Enable notifications"}</button>
+              )}
+            </div>
+          </div>
+          {pushState === "unsupported" && <p className="text-[0.78rem] text-[#9a6410] mt-2">This browser can’t receive push here. On iPhone use Safari → Share → Add to Home Screen, open the app, then enable. Android Chrome works directly on HTTPS.</p>}
+          {pushState === "denied" && <p className="text-[0.78rem] text-[#b83d2e] mt-2">Notifications are blocked for this site. Allow them in browser/site settings, then tap Enable again.</p>}
+          {pushMsg && <p className="text-[0.78rem] text-ink-muted mt-2">{pushMsg}</p>}
         </div>
 
         {restaurant.calls.length === 0 && (
@@ -907,7 +1074,7 @@ function CallsTab({ restaurant, pin, onRefresh }: { restaurant: Restaurant; pin:
           </div>
         )}
       </div>
-      <p className="text-[0.8rem] text-ink-muted">Note: calls appear when you refresh this page. For a busy service, keep this tab open and refresh periodically.</p>
+      <p className="text-[0.8rem] text-ink-muted">Tip: keep this page open during service. For real background phone alerts, enable notifications above (HTTPS required; on iPhone install to Home Screen first).</p>
     </div>
   );
 }
