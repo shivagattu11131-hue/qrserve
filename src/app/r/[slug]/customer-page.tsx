@@ -323,7 +323,7 @@ function MenuCategoryBlock({ category }: { category: MenuCategory }) {
           {item.image && (
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-paper-warm shrink-0 border border-line">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.image} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
+              <img src={item.image} alt={item.name} className="w-full h-full object-cover" loading="lazy" onError={(e) => { const box = e.currentTarget.parentElement; if (box) box.style.display = "none"; }} />
             </div>
           )}
         </div>

@@ -536,9 +536,77 @@ function TableQrs({ slug, name, baseUrl, initialCount }: { slug: string; name: s
   );
 }
 
+function compressImage(file: File): Promise<File> {
+  return new Promise((resolve) => {
+    try {
+      if (file.size < 250 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type)) {
+        resolve(file);
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new window.Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        try {
+          const maxDim = 1200;
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (!width || !height) { resolve(file); return; }
+          if (width > maxDim || height > maxDim) {
+            const scale = maxDim / Math.max(width, height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { resolve(file); return; }
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => {
+            if (blob && blob.size > 0) resolve(new File([blob], "photo.jpg", { type: "image/jpeg" }));
+            else resolve(file);
+          }, "image/jpeg", 0.85);
+        } catch {
+          resolve(file);
+        }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    } catch {
+      resolve(file);
+    }
+  });
+}
+
 function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, saving }: { restaurant: Restaurant; pin: string; onSaved: (r: Restaurant) => void; setError: (s: string) => void; setNotice: (s: string) => void; setSaving: (b: boolean) => void; saving: boolean }) {
   const [categories, setCategories] = useState<MenuCategory[]>(restaurant.categories);
   const [newCatName, setNewCatName] = useState("");
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  const uploadImage = async (catId: string, itemId: string, rawFile: File) => {
+    setUploadingId(itemId);
+    setError("");
+    try {
+      const prepared = await compressImage(rawFile);
+      const fd = new FormData();
+      fd.append("file", prepared);
+      fd.append("restaurantId", restaurant.id);
+      fd.append("pin", pin);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || "Photo upload failed. Please try again.");
+      updateItem(catId, itemId, { image: data.url });
+      setNotice("Photo uploaded. Click \"Save menu\" to publish it to your menu.");
+      setTimeout(() => setNotice(""), 4000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Photo upload failed. Please try again.");
+    } finally {
+      setUploadingId(null);
+    }
+  };
   const [lastSynced, setLastSynced] = useState(restaurant.categories);
   if (restaurant.categories !== lastSynced) {
     setLastSynced(restaurant.categories);
@@ -632,7 +700,7 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
             {cat.items.length === 0 && <div className="px-5 py-8 text-center text-[0.88rem] text-ink-muted">No items yet. <button onClick={() => addItem(cat.id)} className="text-brand hover:underline">Add your first item</button>.</div>}
             {cat.items.map((item) => (
               <div key={item.id} className="p-5 grid md:grid-cols-12 gap-4 items-start">
-                <div className="md:col-span-5 space-y-3">
+                <div className="md:col-span-5 min-w-0 space-y-3">
                   <div>
                     <label className="label">Item name</label>
                     <input className="input" value={item.name} onChange={(e) => updateItem(cat.id, item.id, { name: e.target.value })} placeholder="Item name" />
@@ -646,9 +714,40 @@ function MenuTab({ restaurant, pin, onSaved, setError, setNotice, setSaving, sav
                   <label className="label">Price (₹)</label>
                   <input className="input" type="number" min="0" value={item.price} onChange={(e) => updateItem(cat.id, item.id, { price: Number(e.target.value) })} />
                 </div>
-                <div className="md:col-span-3">
-                  <label className="label">Image URL</label>
-                  <input className="input" value={item.image} onChange={(e) => updateItem(cat.id, item.id, { image: e.target.value })} placeholder="https://..." />
+                <div className="md:col-span-3 min-w-0">
+                  <label className="label">Photo (optional)</label>
+                  <div className="flex items-start gap-3">
+                    {item.image ? (
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-line bg-paper-warm shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.image} alt={item.name || "Item photo"} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.opacity = "0"; }} />
+                      </div>
+                    ) : (
+                      <div className="w-16 h-16 rounded-xl border border-dashed border-line bg-[#f7faf8] flex items-center justify-center text-[0.66rem] text-ink-muted text-center leading-tight px-1 shrink-0">No photo</div>
+                    )}
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className={`btn btn-outline py-1.5 px-3 text-[0.78rem] cursor-pointer ${uploadingId === item.id ? "opacity-60 pointer-events-none" : ""}`}>
+                          {uploadingId === item.id ? "Uploading..." : item.image ? "Change" : "Upload photo"}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+                            className="hidden"
+                            disabled={uploadingId === item.id}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = "";
+                              if (f) uploadImage(cat.id, item.id, f);
+                            }}
+                          />
+                        </label>
+                        {item.image && (
+                          <button type="button" onClick={() => updateItem(cat.id, item.id, { image: "" })} className="text-[0.76rem] text-[#b85a4a] hover:underline py-1 px-1">Clear</button>
+                        )}
+                      </div>
+                      <input className="input py-1.5 px-2.5 text-[0.78rem]" value={item.image} onChange={(e) => updateItem(cat.id, item.id, { image: e.target.value })} placeholder="Or paste image URL" aria-label="Image URL" />
+                    </div>
+                  </div>
                 </div>
                 <div className="md:col-span-2 flex flex-col gap-3">
                   <label className="label">Options</label>
