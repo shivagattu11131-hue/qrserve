@@ -188,41 +188,20 @@ export default function Home() {
               <h2 className="font-display text-[2.2rem] md:text-[3rem] leading-[1.1] tracking-tight text-ink">One fair price. No surprises.</h2>
               <p className="mt-4 text-ink-muted text-[1.02rem] leading-relaxed">Less than the cost of reprinting menus once.</p>
             </div>
-            <div className="grid md:grid-cols-2 gap-6 max-w-[860px] mx-auto">
-              <div className="bg-white border border-line rounded-2xl p-8">
+            <div className="max-w-[460px] mx-auto">
+              <div className="bg-white border border-line rounded-2xl p-8 shadow-[0_12px_30px_-18px_rgba(26,46,37,0.18)]">
                 <p className="text-[0.78rem] font-semibold tracking-[0.1em] uppercase text-ink-muted mb-3">Monthly</p>
                 <div className="flex items-baseline gap-1 mb-1">
-                  <span className="font-display text-[3rem] text-ink leading-none">₹699</span>
+                  <span className="font-display text-[3rem] text-ink leading-none">?799</span>
                   <span className="text-ink-muted">/month</span>
                 </div>
-                <p className="text-[0.88rem] text-ink-muted mb-7">+ ₹1,999 one-time setup (includes acrylic QR stand)</p>
+                <p className="text-[0.88rem] text-ink-muted mb-7">+ ?1,000 one-time setup (includes acrylic QR stand)</p>
                 <ul className="space-y-3 mb-8">
                   {["Digital menu with photos & prices", "Google review link", "Direct UPI payment button", "Call waiter & today's specials", "Menu editing dashboard", "Table-wise QR codes", "Basic scan analytics"].map((x) => (
                     <li key={x} className="flex items-start gap-3 text-[0.9rem] text-ink-muted"><span className="mt-0.5 text-brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>{x}</span></li>
                   ))}
                 </ul>
-                <Link href="/register" className="btn btn-outline w-full">Get started</Link>
-              </div>
-              <div className="bg-brand text-white rounded-2xl p-8 relative overflow-hidden shadow-[0_16px_40px_-16px_rgba(26,122,90,0.45)]">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/3" aria-hidden="true" />
-                <div className="inline-flex items-center gap-2 bg-white/15 text-white text-[0.72rem] font-semibold tracking-[0.08em] uppercase px-3 py-1.5 rounded-full mb-5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#a7e3c8]" /> Best value
-                </div>
-                <p className="text-[0.78rem] font-semibold tracking-[0.1em] uppercase text-white/70 mb-3">Annual</p>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="font-display text-[3rem] text-white leading-none">₹6,999</span>
-                  <span className="text-white/70">/year</span>
-                </div>
-                <p className="text-[0.88rem] text-[#cfe6da] mb-7">+ ₹1,999 one-time setup · Save ₹1,389 a year</p>
-                <ul className="space-y-3 mb-8">
-                  {["Everything in Monthly", "2 months free", "Priority support on WhatsApp", "Free QR stand replacement once a year"].map((x) => (
-                    <li key={x} className="flex items-start gap-3 text-[0.9rem] text-[#e6f2ec]">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[#a7e3c8] mt-0.5"><path d="M20 6 9 17l-5-5" /></svg>
-                      <span>{x}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/register" className="btn w-full bg-white text-brand hover:bg-[#f3f8f6]">Get started</Link>
+                <Link href="/register" className="btn btn-primary w-full">Get started</Link>
               </div>
             </div>
             <p className="text-center text-[0.85rem] text-ink-muted mt-8">No commission on payments. Money goes directly to your bank account via UPI.</p>
