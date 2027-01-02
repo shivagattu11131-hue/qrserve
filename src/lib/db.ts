@@ -254,7 +254,10 @@ export async function addWaiterCall(slug: string, table: string, note: string) {
     createdAt: new Date().toISOString(),
     status: "pending",
   };
-  r.calls = [call, ...(r.calls || [])].slice(0, 50);
+  const next = [call, ...(r.calls || [])];
+  const pending = next.filter((x) => x.status === "pending");
+  const done = next.filter((x) => x.status !== "pending").slice(0, 5);
+  r.calls = [...pending, ...done];
   await writeAll(all);
   return call;
 }
@@ -265,6 +268,9 @@ export async function resolveCall(restaurantId: string, callId: string) {
   if (!r) return null;
   const c = r.calls.find((x) => x.id === callId);
   if (c) c.status = "done";
+  const pending = (r.calls || []).filter((x) => x.status === "pending");
+  const done = (r.calls || []).filter((x) => x.status !== "pending").slice(0, 5);
+  r.calls = [...pending, ...done];
   await writeAll(all);
   return r;
 }

@@ -973,6 +973,7 @@ function CallsTab({ restaurant, pin, onRefresh, isStaff }: { restaurant: Restaur
     return () => { cancelled = true; };
   }, [restaurant.id]);
 
+
   const enableNotifications = async () => {
     setPushBusy(true);
     setPushMsg("");
